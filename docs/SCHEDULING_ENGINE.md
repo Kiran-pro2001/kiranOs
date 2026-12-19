@@ -1,0 +1,55 @@
+# Scheduling engine
+
+## Contract
+
+Confirmed invariants come from [R01–R30](PRD.md). The algorithm below proposes D2–D6 in [decisions](DECISIONS.md). It is deterministic for identical normalized inputs, explicit current instant, planning zone, policy version and base revision. It reads no device clock and performs no writes.
+
+Inputs include actual wake, expected sleep, mode, energy, availability, locked intervals, routine occurrences, task bounds, deadlines, goals, reserve policy and current execution. Outputs include ordered proposed blocks, reserve, unchanged locks, unresolved conflicts, shortages, excluded work with reasons, suggested choices and a diff from the approved version.
+
+## 1. Establish the horizon
+
+Use half-open intervals [start, end). Compare instants by elapsed minutes and display local dates with zone. Adjacent intervals do not overlap. Resolve an after-midnight bedtime to an explicit date. If bedtime is missing or ambiguous, request it and show known commitments without claiming free capacity. Reject reversed bounds. A passed estimate yields zero remaining capacity and a prompt to update or close the day.
+
+The execution day belongs to its wake date under D2. Midnight changes neither the timer nor the day. Expected sleep limits planning. Actual sleep start closes execution and the subsequent wake completes the sleep interval. Keep missing values unknown. Preserve short sleep honestly, flag below the configured threshold and offer lighter work or recovery. With no threshold, show duration and request configuration. Resolve active work at sleep explicitly.
+
+## 2. Normalize demand
+
+- Expand enabled recurrence rules for the relevant dates in their local zone, including the following date when the horizon crosses midnight. Key by series and original local occurrence including repeated-hour disambiguation. Apply exceptions and existing dispositions before inserting. For wake-relative rules use the execution day identity.
+- Filter by mode, scheduled date, unfinished status and allowed windows. Keep fixed conflicts visible even when a mode changes. A scheduled date constrains placement separately from the deadline. Show overdue work and request a decision.
+- Fixed means locked. Flexible work can move in a proposal. Dynamic work derives bounds from explicit mode or capacity rules. Goal links supply alignment. Quotas compare recorded units with a period target, then suggest work for remaining units. Never infer minutes from pages or posts without an estimate.
+- Validate positive minimum ≤ preferred ≤ maximum when specified. A single explicit duration can supply all three. Ask for missing bounds needed for allocation. Keep unestimated capture items in the inbox.
+- Treat an inclusive job block as one interval. Show overlaps involving nested breaks without charging twice. Flag planned job totals above 12 hours. Preserve actual overruns.
+
+## 3. Budget time
+
+At first planning use the remaining window from the later of wake and now to expected sleep. Account for elapsed history separately. Clip all intervals to the window.
+
+1. Let W be remaining window minutes and F the union length of locked intervals. Report conflicting locks individually even when the union fits.
+2. Let E be minimum essential demand outside F. Exclude already covered essentials. Place timed essentials first and check contiguous fit. If W − F − E is negative, report its absolute value as essential shortfall and allocate no flexible time.
+3. Let B = max(0, W − F − E). Reserve R = ceil(0.10 × B). Flexible budget A = B − R. Leave R free across feasible gaps.
+4. Count required transitions and breaks once, either in E or as placement costs. Compare requested flexible minima plus costs with A. Report minimum shortfall and preferred gap separately. Include any unplaceable intervals even when total minutes fit.
+
+**Worked example** — Wake 09:00, sleep 01:00 next date, planning at wake. W = 960. A 12-hour job leaves 240 minutes. With 60 essential minutes, B = 180, R = 18 and A = 162. A 180-minute founder target falls short by 18 minutes. Offer a separately estimated smaller action. Do not shrink an explicit 180-minute minimum. A 90-minute block still cannot fit two 81-minute gaps without permission to split.
+
+## 4. Propose placements
+
+Under D4, first filter infeasible energy, release times, windows and dependencies. Missing energy information is visible. Sort eligible work by priority P0 through P3, earliest deadline with missing last, higher declared vision alignment, then stable task ID. Show the ordering factors. Highlight deadline risk regardless of rank.
+
+Place minimum blocks in order in the earliest feasible gaps, preferring declared windows when feasible. Check transitions, reserve and deadlines at each insertion. Try alternate gaps for displaced candidates before reporting a placement conflict. This greedy search may miss valid arrangements. Distinguish proven minute deficits from a failed placement search. Offer manual rearrangement.
+
+Expand in rank order toward preferred durations without displacing accepted minima. Maximum is a ceiling on proposed work. Leave further space open for choices. Splits require permission and valid segment bounds. Show exclusions with alternatives such as shortening within bounds, deferring, skipping an occurrence or explicitly revising a lock. Never resolve a conflict by changing a deadline.
+
+## 5. Approve and revise
+
+Preview changes and require a current base version before approval. Block contradictory placements. A partial plan can be approved after explicit acknowledgment of unscheduled demand. Retain all previous versions.
+
+On manual replan, freeze past execution, preserve locks and take a user estimate for remaining active work. Budget only future minutes. Under D3 protect the original reserve still unused, capped by remaining free time. Report any erosion and request consent for further use. Do not compound a fresh 10% on each revision. Show shifts, reductions, omissions and deadline risk before approval.
+
+## 6. Execute and respond
+
+- Manual start opens a segment. Remaining seconds equal allocation minus corrected active elapsed seconds. Pause closes the segment, resume opens another. Zero changes the display to overtime without stopping work. Reconstruct from persisted timestamps after reload. Flag clock anomalies for review.
+- Show time until the next approved commitment and overlap if work continues to the estimated finish. Without an estimate, show latest safe stop including transition and current lateness. Paused time still consumes wall-clock availability.
+- Queue reminders for approved starts minus 15 minutes. Reconcile after approval, completion or a time change. Deduplicate unchanged starts across revisions. For a newly imminent item offer an immediate notice, mark expired reminders missed and avoid replaying stale alerts.
+- On early finish, validate the next flexible approved item against energy, date, windows, reserve and locks. Offer an earlier start via revision. Otherwise rank fitting backlog items or offer rest or reflection. Never auto-start the timer.
+- Group missed routine dates for review. Prompt to skip or reschedule postponed occurrences. Retain pending decisions without scheduling accumulated debt. A rescheduled occurrence colliding with the next one requires explicit resolution.
+- For future dates run the same gap checks using confirmed availability and existing plans. Mark tentative assumptions. With unknown capacity ask for availability before recommending a slot.
