@@ -1,6 +1,12 @@
 # Testing strategy
 
-These are planned tests. No executable suite exists. Use synthetic data, injected clocks and zones, isolated temporary SQLite stores and stub reminder delivery. Separate confirmed [requirements](PRD.md) from tests of [candidate policies](DECISIONS.md). Update policy expectations if a proposal changes.
+The matrix is a product-level test plan. Current executable coverage is described below. Use synthetic data, injected clocks and zones, isolated temporary SQLite stores and stub reminder delivery. Separate confirmed [requirements](PRD.md) from tests of [candidate policies](DECISIONS.md). Update policy expectations if a proposal changes.
+
+## Phase 3 executable coverage
+
+Run `npm test` for the original six regressions and thirteen adaptive checks. They cover calendar boundaries, mode switching, a 12-hour job, protected recovery, split placement and pins, conflicts, a two-hour event extending to six, an hour recovered, prerequisites and ranking, routine decisions, multi-goal output credit and a populated v1 migration. The migration test reopens the upgraded database and verifies a legacy JSON export.
+
+After `npm run build`, run `npm run test:browser` for both Chrome workflows. The second test uses the disposable Playwright service to exercise starter customization, template isolation, reload, approval with a pin, measurement, skipping, interruption capture, disabling and small-screen layout. OS notification delivery and long-running background behavior require separate platform testing.
 
 ## Scenario matrix
 

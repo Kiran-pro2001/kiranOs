@@ -75,3 +75,64 @@ test("local Today lifecycle", async ({ page }) => {
   });
   expect((await response).ok()).toBeTruthy();
 });
+
+import { pack } from "../src/persistence/store";
+import { empty } from "../src/domain/model";
+test("routine lifecycle, output and interruption on Today", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const current = await (await request.get("/api/state")).json();
+  const restore = await request.post("/api/restore", {
+    headers: { Origin: baseURL! },
+    data: { revision: current.revision, command: pack(empty()) },
+  });
+  expect(restore.ok()).toBeTruthy();
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const field = (name: string) => page.locator('[name="' + name + '"]');
+  const now = clock();
+  await page.goto("/");
+  await field("wake").fill(local(now - 3600));
+  await field("bed").fill(local(now + 12 * 3600));
+  await button("Open day").click();
+  await button("Edit day").waitFor();
+  await button("Routines").click();
+  await button("Book reading").click();
+  await field("title").fill("Read a chapter");
+  await field("enabled").check();
+  await button("Save routine").click();
+  await button("Edit routine").click();
+  await field("title").fill("New title");
+  await button("Save routine").click();
+  await button("New title").waitFor();
+  await button("Today").click();
+  await page.reload();
+  await expect(button("Read a chapter")).toHaveCount(1);
+  await button("Replan").click();
+  await page.getByLabel("Lock", { exact: true }).check();
+  await button("Approve plan").click();
+  await expect(page.getByText(/pinned ·/)).toBeVisible();
+  await button("Log output").click();
+  await field("quantity").fill("13");
+  await field("followup").fill("Apply lesson");
+  await button("Record output").click();
+  await expect(page.getByText("13 / 25 pages")).toBeVisible();
+  await button("Postpone").click();
+  await page.getByLabel("Decision").selectOption("Skip");
+  await button("Skip occurrence").click();
+  await expect(button("Read a chapter")).toHaveCount(0);
+  await button("Interruption").click();
+  await field("title").fill("Unexpected meeting");
+  await button("Record interruption").click();
+  await expect(button("Unexpected meeting")).toBeVisible();
+  await button("Routines").click();
+  await button("Disable").click();
+  await button("Enable").waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: "test-results/routines.png" });
+});

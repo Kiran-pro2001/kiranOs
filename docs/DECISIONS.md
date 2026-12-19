@@ -17,6 +17,14 @@ These user decisions supersede overlapping parts of the proposals below. The fir
 
 Use Chrome for verification, a JSON recovery format for portable backups, one open timer, one execution day per wake date, and a user-entered sleep target with no assumed minimum. Protect the known sleep deficit from the remaining budget before flexible planning. Recompute the reserve on the remaining window for each proposal. Quick capture uses editable 15/30/60 minute estimates and P2. Initial mode and energy selections are editable form values. These choices are not personal commitments.
 
+## Phase 3 · 20 December 2026
+
+Kiran requested automatic generation, editable mode-specific routines, scheduling with dependencies and energy, explicit postponement, measurable results and protected overtime. A single eligible approved flexible block can advance automatically after an early finish. The timer still requires a manual start. This resolves the advancement part of Q6 and replaces the previous opt-in proposal for R19. External appointments remain fixed. Full rescheduling still requires Replan.
+
+Implementation choices pending experience (Q3–Q5, Q8) include the [ranking formula and split rules](SCHEDULING_ENGINE.md), explicit planned break activities, custom recurrence as every N days, goal names as references, and optional examples for Job and Founder modes. Templates start disabled. Existing generated work survives template changes. Mode changes adapt durations only on untouched flexible occurrences of the same template version. Labels for Sprint and Weekly organize recommendations without asserting a goal hierarchy.
+
+Verification spans R03–R31 in the relevant Phase 3 scenarios listed in [testing strategy](TESTING_STRATEGY.md). Remaining proposals below describe longer-term design.
+
 ## Proposed defaults
 
 | ID | Candidate and rationale | Pending |
@@ -39,7 +47,7 @@ Resolve before the relevant phase in the [roadmap](V1_ROADMAP.md). No answer is 
 3. **Q3 · Protection** — Which activities are essential, which preferred windows are locked, and when can a revision use the reserve? Should the reserve be recomputed after a new fixed commitment?
 4. **Q4 · Ordering** — How should alignment compete with urgency and P0–P3? Which tasks allow splitting, shorter alternatives or energy overrides? Which deadlines are hard?
 5. **Q5 · Calendar** — How should missed days, nonexistent dates, time-zone changes, quota periods and recurring carryover work?
-6. **Q6 · Interaction** — Should approved flexible tasks advance automatically? Which items trigger reminders, and what delivery is needed during sleep, shutdown or notification denial?
+6. **Q6 · Interaction** — Which items trigger reminders, and what delivery is needed during sleep, shutdown or notification denial?
 7. **Q7 · Recovery** — Should the backup directory be independently configurable? Is encryption required? Should evidence files be included?
 8. **Q8 · Outcomes** — Which goal metrics and units matter first? How should shared output credit, revenue currency, retention cohorts and decision criteria be defined?
 

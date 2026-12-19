@@ -6,6 +6,16 @@ Confirmed invariants come from [R01–R30](PRD.md). The algorithm below proposes
 
 Inputs include actual wake, expected sleep, mode, energy, availability, locked intervals, routine occurrences, task bounds, deadlines, goals, reserve policy and current execution. Outputs include ordered proposed blocks, reserve, unchanged locks, unresolved conflicts, shortages, excluded work with reasons, suggested choices and a diff from the approved version.
 
+## Phase 3 implementation policy
+
+This section supersedes the candidate ordering and early-start behavior below. Scheduling receives the current state and instant explicitly. Each Replan protects fixed appointments, approved pins, active remaining estimates, essential minimums including planned breaks, the configured sleep shortfall and the rounded-up 10% reserve. Replanning an ongoing fixed overrun preserves its start and holds the remaining estimate without changing its original timer allocation.
+
+Order essential work first. For flexible ranking add twice the 0–5 vision score, 9/6/3/0 points for P0/P1/P2/P3, and 9/6/2/0 points for overdue, within 24 hours, within seven days or later. Founder mode adds 25 points for Entrepreneurship. Earlier deadlines and stable IDs break ties. Overdue work can be recommended for review but will not be placed past its deadline. Energy is a hard filter for flexible work. A prerequisite must be complete or scheduled before its dependent.
+
+Prefer continuous gaps. If none fits a splittable minimum, try larger gaps first with at least ten minutes per piece. Subtract already tracked whole minutes from split work on later replans. Expand toward preferred length only if neighboring flexible work can shift without violating a lock or deadline. Explicit adjustments change start times, retain lengths and are checked again during approval. Pinning a split applies to the group. A failed greedy search does not establish impossibility.
+
+After an early timed completion, look for one eligible approved flexible block that fits now without crossing any protected or occupied interval. Append an automatic revision for that move. Keep the original allocation and timer history. No other block moves and no timer starts. Recommendations use the open gap and uncommitted budget. A manually selected backlog item joins Today without automatic placement.
+
 ## 1. Establish the horizon
 
 Use half-open intervals [start, end). Compare instants by elapsed minutes and display local dates with zone. Adjacent intervals do not overlap. Resolve an after-midnight bedtime to an explicit date. If bedtime is missing or ambiguous, request it and show known commitments without claiming free capacity. Reject reversed bounds. A passed estimate yields zero remaining capacity and a prompt to update or close the day.

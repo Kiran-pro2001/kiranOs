@@ -19,8 +19,95 @@ const DayInput = z
 export type DayInput = z.infer<typeof DayInput>;
 const Day = DayInput.safeExtend({ id: key, closed: instant.nullable() });
 export type Day = z.infer<typeof Day>;
+const preferences = {
+  category: z.string().max(120).optional(),
+  alignment: z.int().min(0).max(5).optional(),
+  energy: z.int().min(1).max(5).optional(),
+  split: z.boolean().optional(),
+  reminder: z.int().min(0).max(1440).optional(),
+  outcome: z.string().max(300).optional(),
+  unit: z.string().max(100).optional(),
+  target: z.number().positive().optional(),
+  dependencies: z.array(key).optional(),
+  scope: z.enum(["Sprint", "Weekly", "Backlog"]).optional(),
+};
+const bounds = { min: minutes, pref: minutes, max: minutes };
+const valid = (v: { min: number; pref: number; max: number }) =>
+  v.min <= v.pref && v.pref <= v.max;
+const Template = z
+  .object({
+    ...preferences,
+    ...bounds,
+    title: text,
+    description: z.string().max(4000),
+    goal: z.string().max(300),
+    priority: z.enum(["P0", "P1", "P2", "P3"]),
+    essential: z.boolean(),
+    steps: z.array(text),
+    enabled: z.boolean(),
+    anchor: z.iso.date(),
+    frequency: z.enum([
+      "Daily",
+      "Weekdays",
+      "Weekly",
+      "Monthly",
+      "Annual",
+      "Custom",
+    ]),
+    weekdays: z.array(z.int().min(0).max(6)),
+    interval: z.int().min(1).max(3650),
+    time: z.iso.time({ precision: -1 }).nullable(),
+    modes: z.array(text),
+    overrides: z.array(
+      z
+        .object({ mode: text, ...bounds })
+        .refine(valid, "Invalid mode durations"),
+    ),
+  })
+  .refine(valid, "Use minimum ≤ preferred ≤ maximum")
+  .refine(
+    (v) => v.frequency !== "Weekdays" || v.weekdays.length > 0,
+    "Select weekdays",
+  )
+  .refine(
+    (v) => new Set(v.overrides.map((o) => o.mode)).size === v.overrides.length,
+    "Duplicate mode override",
+  )
+  .refine(
+    (v) =>
+      v.category !== "Employment" ||
+      (v.max <= 720 && v.overrides.every((o) => o.max <= 720)),
+    "Employment is capped at 12 hours including breaks",
+  );
+export type Template = z.infer<typeof Template>;
+const Routine = Template.safeExtend({
+  id: key,
+  archived: z.boolean(),
+  version: z.int(),
+  lastChecked: z.iso.date().optional(),
+  gaps: z
+    .array(z.object({ from: z.iso.date(), to: z.iso.date(), count: z.int() }))
+    .optional(),
+});
+export type Routine = z.infer<typeof Routine>;
+const OutputInput = z.object({
+  quantity: z.number().nonnegative().optional(),
+  unit: z.string().max(100),
+  notes: z.string().max(5000),
+  learning: z.string().max(5000),
+  evidence: z.union([z.literal(""), z.url({ protocol: /^https?$/ })]),
+  followup: z.string().max(300),
+});
+const Output = OutputInput.extend({
+  id: key,
+  at: instant,
+  task: key,
+  goals: z.array(text),
+  followupId: key.optional(),
+});
 const Fields = z
   .object({
+    ...preferences,
     title: text,
     min: minutes,
     pref: minutes,
@@ -42,6 +129,24 @@ const Fields = z
   );
 export type Fields = z.infer<typeof Fields>;
 const Task = Fields.safeExtend({
+  description: z.string().optional(),
+  routine: key.optional(),
+  version: z.int().optional(),
+  original: z.iso.date().optional(),
+  release: instant.optional(),
+  disposition: z.enum(["missed", "skipped", "rescheduled"]).optional(),
+  decisions: z
+    .array(
+      z.object({
+        at: instant,
+        action: text,
+        from: z.iso.date(),
+        to: instant.optional(),
+      }),
+    )
+    .optional(),
+  unexpected: z.boolean().optional(),
+  edited: z.boolean().optional(),
   id: key,
   done: instant.nullable(),
   archived: z.boolean(),
@@ -57,6 +162,10 @@ const Session = z.object({
   end: instant.nullable(),
   seconds: z.int().nonnegative(),
   allocation: minutes,
+  preferred: minutes.optional(),
+  blockStart: instant.optional(),
+  recovered: z.int().optional(),
+  advanced: key.optional(),
   events: z.array(
     z.object({ at: instant, type: text, before: z.int(), after: z.int() }),
   ),
@@ -75,17 +184,21 @@ const Block = z.object({
   start: instant,
   end: instant,
   locked: z.boolean(),
+  pinned: z.boolean().optional(),
 });
 export type Block = z.infer<typeof Block>;
 const Plan = z.object({
   id: key,
   day: key,
   approved: instant,
+  automatic: z.boolean().optional(),
   blocks: z.array(Block),
   excluded: z.array(z.string().max(400)),
   reserve: z.int().nonnegative(),
 });
 export const State = z.object({
+  routines: z.array(Routine).default([]),
+  outputs: z.array(Output).default([]),
   days: z.array(Day),
   tasks: z.array(Task),
   sessions: z.array(Session),
@@ -94,6 +207,8 @@ export const State = z.object({
 });
 export type State = z.infer<typeof State>;
 export const empty = (): State => ({
+  routines: [],
+  outputs: [],
   days: [],
   tasks: [],
   sessions: [],
@@ -103,10 +218,38 @@ export const empty = (): State => ({
 export const current = (s: State) => s.days.find((d) => !d.closed);
 export const active = (s: State) => s.sessions.find((v) => !v.end);
 export const forDay = (s: State, d: Day) =>
-  s.tasks.filter((t) => !t.archived && t.scheduled === date(d.wake));
+  s.tasks.filter(
+    (t) =>
+      !t.archived &&
+      t.disposition !== "skipped" &&
+      t.disposition !== "missed" &&
+      t.scheduled === date(d.wake),
+  );
 export const latest = (s: State, d: Day) =>
   s.plans.findLast((p) => p.day === d.id);
 export const Command = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("routine"), id: key.optional(), value: Template }),
+  z.object({
+    type: z.literal("toggle"),
+    id: key,
+    action: z.enum(["enable", "disable", "archive"]),
+  }),
+  z.object({
+    type: z.literal("postpone"),
+    id: key,
+    to: instant.nullable(),
+    future: z.boolean(),
+  }),
+  z.object({ type: z.literal("output"), id: key, value: OutputInput }),
+  z.object({
+    type: z.literal("unexpected"),
+    title: text,
+    start: instant,
+    duration: minutes,
+    kind: text,
+    completed: z.boolean().optional(),
+  }),
+
   z.object({ type: z.literal("day"), value: DayInput, id: key.optional() }),
   z.object({ type: z.literal("close"), at: instant }),
   z.object({
@@ -129,6 +272,9 @@ export const Command = z.discriminatedUnion("type", [
     type: z.literal("approve"),
     at: instant,
     remaining: minutes.optional(),
+    adjustments: z
+      .array(z.object({ start: instant, pinned: z.boolean() }))
+      .optional(),
   }),
   z.object({ type: z.literal("settings"), value: Settings }),
 ]);

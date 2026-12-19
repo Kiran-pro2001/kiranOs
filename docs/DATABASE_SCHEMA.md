@@ -70,3 +70,9 @@ Enable foreign keys on each connection. Index occurrence keys, due dates, plan a
 2. Export versioned JSON with IDs, relationships, units, zones, plan history, corrections and actuals. Exclude credentials. Distinguish portable export from a restorable snapshot. Linked files may need separate protection under D7.
 3. Restore into an isolated temporary location. Check checksum, supported version, integrity, foreign keys and domain invariants. Migrate the copy if supported. Reject incompatible or damaged input without touching live data.
 4. Show counts and date range for confirmation. Pause writes, snapshot the current store, close connections and replace safely with rollback available. Reopen, verify totals and reconcile timers and reminders. On failure restore the prior store and report the outcome.
+
+## Implemented schema v2
+
+The local store upgrades v1 through an additive SQLite transaction after an integrity-checked VACUUM INTO safety copy. Existing days, tasks, sessions, profile and plan records stay intact. The new routines and outputs tables use ID and JSON body columns. Outputs reference tasks through a generated foreign key. The partial unique index on task routine ID and original occurrence date preserves identity through moves, skips and retries.
+
+Tasks snapshot template versions, durations, targets, steps and preferences. Occurrence decisions append timestamped transitions. Closed-day misses stay outside the actionable backlog. For unrestricted routines, intervening due dates between checks are summarized as ranges. Unobserved mode-specific dates are not inferred. Outputs snapshot distinct goal names and optional follow-up IDs. Sessions remain the sole source for duration totals. Version 2 exports include both new collections. Legacy checksums are verified against the original payload before adding missing collections.

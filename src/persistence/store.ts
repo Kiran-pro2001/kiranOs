@@ -13,8 +13,15 @@ import { State, empty } from "../domain/model";
 import { apply } from "../domain/actions";
 import { date, clock } from "../domain/time";
 import { z } from "zod";
-const tables = ["days", "tasks", "sessions", "plans"] as const;
-const migrations = [
+const tables = [
+  "days",
+  "routines",
+  "tasks",
+  "sessions",
+  "plans",
+  "outputs",
+] as const;
+export const migrations = [
   `
  CREATE TABLE profile(id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, settings TEXT NOT NULL CHECK(json_valid(settings)));
  CREATE TABLE days(id TEXT PRIMARY KEY, body TEXT NOT NULL CHECK(json_valid(body)));
@@ -27,8 +34,11 @@ const migrations = [
  CREATE TABLE plans(id TEXT PRIMARY KEY, body TEXT NOT NULL CHECK(json_valid(body)),
  day TEXT GENERATED ALWAYS AS (json_extract(body,'$.day')) REFERENCES days(id));
 `,
+  `CREATE TABLE routines(id TEXT PRIMARY KEY, body TEXT NOT NULL CHECK(json_valid(body)));
+CREATE TABLE outputs(id TEXT PRIMARY KEY,body TEXT NOT NULL CHECK(json_valid(body)),task TEXT GENERATED ALWAYS AS (json_extract(body,'$.task')) REFERENCES tasks(id));
+CREATE UNIQUE INDEX occurrence ON tasks(json_extract(body,'$.routine'),json_extract(body,'$.original')) WHERE json_extract(body,'$.routine') IS NOT NULL;`,
 ];
-const checksum = (state: State) =>
+const checksum = (state: unknown) =>
   createHash("sha256")
     .update(
       JSON.stringify(state, (_, v) =>
@@ -41,18 +51,27 @@ const checksum = (state: State) =>
     )
     .digest("hex");
 export function pack(state: State) {
-  return { version: 1, created: clock(), state, checksum: checksum(state) };
+  return { version: 2, created: clock(), state, checksum: checksum(state) };
 }
 export function unpack(data: unknown) {
   const file = z
-    .object({ version: z.literal(1), state: State, checksum: z.string() })
+    .object({
+      version: z.union([z.literal(1), z.literal(2)]),
+      state: z.unknown(),
+      checksum: z.string(),
+    })
     .parse(data);
-  const s = file.state;
-  if (checksum(s) !== file.checksum) throw Error("Export checksum mismatch");
+  const s = State.parse(file.state);
+  if (checksum(file.state) !== file.checksum)
+    throw Error("Export checksum mismatch");
   for (const table of tables)
     if (new Set(s[table].map((v) => v.id)).size !== s[table].length)
       throw Error("Duplicate records");
   if (
+    s.tasks.some(
+      (t) => t.routine && !s.routines.some((r) => r.id === t.routine),
+    ) ||
+    s.outputs.some((o) => !s.tasks.some((t) => t.id === o.task)) ||
     s.days.some((d) => d.closed && d.closed <= d.wake) ||
     s.sessions.some(
       (a) =>
@@ -76,6 +95,20 @@ export function openStore(dir: string) {
   db.pragma("journal_mode=WAL");
   const version = Number(db.pragma("user_version", { simple: true }));
   if (version > migrations.length) throw Error("Unsupported database version");
+  if (version > 0 && version < migrations.length) {
+    const copy = join(
+      dir,
+      "before-migration-v" + version + "-" + crypto.randomUUID() + ".sqlite",
+    );
+    db.prepare("VACUUM INTO ?").run(copy);
+    const verify = new Database(copy, { readonly: true });
+    try {
+      if (verify.pragma("integrity_check", { simple: true }) !== "ok")
+        throw Error("Migration backup failed");
+    } finally {
+      verify.close();
+    }
+  }
   db.transaction(() => {
     for (let i = version; i < migrations.length; i++) {
       db.exec(migrations[i]);

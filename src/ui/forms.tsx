@@ -1,3 +1,4 @@
+import { Preferences, preferences } from "./routines";
 import { useState, type ReactNode } from "react";
 import {
   ArrowRight,
@@ -166,6 +167,9 @@ export function TaskForm({
           type: "task",
           id: t?.id,
           value: {
+            ...preferences(f),
+            dependencies: f.getAll("dependencies").map(String),
+            scope: val("scope") as Task["scope"],
             title: val("title"),
             priority: val("priority") as Task["priority"],
             min: +val("min"),
@@ -241,18 +245,46 @@ export function TaskForm({
         Protect as essential
       </label>
       <label className="mt-4">
-        Parent goal reference
+        Parent goal references · comma separated
         <input name="goal" defaultValue={t?.goal} />
       </label>
       <label className="mt-4">
         Add subtasks · one per line
         <textarea name="steps" rows={3} />
       </label>
+      <details className="mt-3">
+        <summary>Scheduling and outcomes</summary>
+        <Preferences t={t} />
+        <label>
+          Backlog group
+          <select name="scope" defaultValue={t?.scope ?? "Backlog"}>
+            <option>Backlog</option>
+            <option>Sprint</option>
+            <option>Weekly</option>
+          </select>
+        </label>
+        <label className="mt-3">
+          Prerequisites · Ctrl to select multiple
+          <select
+            name="dependencies"
+            multiple
+            defaultValue={t?.dependencies ?? []}
+          >
+            {s.tasks
+              .filter((x) => x.id !== t?.id && !x.archived)
+              .map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.title}
+                </option>
+              ))}
+          </select>
+        </label>
+      </details>
       <Submit>
         <Check />
         {t ? "Save changes" : "Add task"}
       </Submit>
-      {t && !t.done && (
+      {t && !t.routine && !t.done && (
         <button
           type="button"
           className="mt-2 w-full"

@@ -1,3 +1,15 @@
+import { freeBudget } from "../scheduling/recovery";
+import { RoutineForm, Routines } from "./routines";
+import {
+  Outputs,
+  Postpone,
+  Review,
+  Unexpected,
+  OutputForm,
+  Suggestions,
+} from "./adaptive";
+import { Repeat2 } from "lucide-react";
+import type { Routine, Template } from "../domain/model";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -50,6 +62,7 @@ type Data = { state: State; revision: number; backupError: boolean };
 const links = [
   ["Today", SunMedium],
   ["Inbox", Inbox],
+  ["Routines", Repeat2],
   ["History", History],
   ["Settings", Settings2],
 ] as const;
@@ -81,6 +94,7 @@ function Modal({
 function Summary({ s, d, now }: { s: State; d: Day; now: number }) {
   const c = capacity(s, d, now);
   const tasks = forDay(s, d);
+  const free = freeBudget(s, d, now);
   const done = tasks.filter((t) => t.done).length;
   const actual = s.sessions
     .filter((v) => v.day === d.id)
@@ -126,6 +140,13 @@ function Summary({ s, d, now }: { s: State; d: Day; now: number }) {
         ))}
       </div>
       <div className="meta mb-5">
+        {plan && (
+          <span className={free < 0 ? "warn" : ""}>
+            {free < 0
+              ? duration(-free) + " over budget · Replan"
+              : duration(free) + " unallocated"}
+          </span>
+        )}
         {!!(c.fixed + c.essential) && (
           <span>Protected · {duration(c.fixed + c.essential)}</span>
         )}
@@ -160,6 +181,7 @@ function App() {
   const [now, tick] = useState(clock);
   const [dark, theme] = useState(localStorage.theme === "dark");
   const [modal, show] = useState("");
+  const [routine, setRoutine] = useState<Template | Routine>();
   const [task, select] = useState<Task>();
   const [session, correct] = useState<Session>();
   const [preview, setPreview] = useState<
@@ -208,7 +230,8 @@ function App() {
     (b) =>
       b.task !== (s && active(s)?.task) &&
       b.start > now &&
-      b.start - now <= 900,
+      b.start - now <=
+        (s?.tasks.find((t) => t.id === b.task)?.reminder ?? 15) * 60,
   );
   useEffect(() => {
     for (const b of soon) {
@@ -230,15 +253,30 @@ function App() {
   const a = active(s);
   const today = d
     ? forDay(s, d).sort(
-        (x, y) => Number(!!x.done) - Number(!!y.done) || rank(x, y),
+        (x, y) =>
+          Number(!!x.done) - Number(!!y.done) || rank(x, y, now, d.mode),
       )
     : [];
   const backlog = s.tasks
-    .filter((t) => !t.archived && !t.done && !today.includes(t))
-    .sort(rank);
+    .filter(
+      (t) =>
+        !t.archived &&
+        !t.done &&
+        t.disposition !== "skipped" &&
+        t.disposition !== "missed" &&
+        !today.includes(t),
+    )
+    .sort((x, y) => rank(x, y, now, d?.mode));
+  const ready = (t: Task) =>
+    !t.done &&
+    (!t.release || t.release <= now) &&
+    !t.dependencies?.some((id) => !s.tasks.find((x) => x.id === id)?.done);
   const next =
-    today.find((t) => t.id === (a?.task ?? blocks[0]?.task)) ??
-    today.find((t) => !t.done);
+    today.find((t) => t.id === a?.task) ??
+    today.find(
+      (t) => ready(t) && t.id === blocks.find((b) => b.end > now)?.task,
+    ) ??
+    today.find((t) => ready(t) && (!t.fixed || t.fixed <= now));
   const close = () => {
     show("");
     fail("");
@@ -280,6 +318,9 @@ function App() {
             ? "Plan approved"
             : "Saved locally",
       );
+    if (ok && cmd.type === "unexpected")
+      tell("Recorded · choose Replan to review changes");
+    if (ok && cmd.type === "output") tell("Output recorded");
     return ok;
   };
   const edit = (t?: Task) => {
@@ -290,7 +331,19 @@ function App() {
     correct(v);
     show("correct");
   };
-  const work = { s, send, now, edit };
+  const editRoutine = (r: Template | Routine) => {
+    setRoutine(r);
+    show("routine");
+  };
+  const postpone = (t: Task) => {
+    select(t);
+    show("postpone");
+  };
+  const output = (t: Task) => {
+    select(t);
+    show("output");
+  };
+  const work = { s, send, now, edit, postpone, output };
   const quick = (
     <form
       className="quick"
@@ -352,7 +405,8 @@ function App() {
         {plans.map((p, i) => (
           <details key={p.id}>
             <summary>
-              {i ? "Revision " + i : "Original plan"} · {time(p.approved)}
+              {i ? "Revision " + i : "Original plan"}
+              {p.automatic ? " · Early finish" : ""} · {time(p.approved)}
             </summary>
             <Timeline blocks={p.blocks} d={day} />
             {p.excluded.map((m, j) => (
@@ -422,6 +476,10 @@ function App() {
           </div>
           {page === "Today" && d && (
             <div className="flex flex-wrap gap-2">
+              <button className="bordered" onClick={() => show("unexpected")}>
+                <Plus />
+                Interruption
+              </button>
               <button className="bordered" onClick={() => show("day")}>
                 <SlidersHorizontal />
                 Edit day
@@ -429,7 +487,7 @@ function App() {
               <button
                 className="primary"
                 onClick={() => {
-                  if (a && !today.find((t) => t.id === a.task)?.fixed) {
+                  if (a) {
                     show("remaining");
                     return;
                   }
@@ -456,7 +514,7 @@ function App() {
           </p>
         )}
         {soon.map((b) => (
-          <p key={b.task} role="status" className="notice">
+          <p key={b.task + b.start} role="status" className="notice">
             {b.title} starts at {time(b.start)}
           </p>
         ))}
@@ -517,7 +575,7 @@ function App() {
                       <h2>Timeline</h2>
                       <small>IST</small>
                     </div>
-                    <Timeline blocks={blocks} d={d} now={now} />
+                    <Timeline blocks={blocks} d={d} now={now} state={s} />
                     <p>
                       {latest(s, d)
                         ? "Approved plan and fixed times. Replan after edits."
@@ -525,6 +583,7 @@ function App() {
                     </p>
                   </section>
                   {quick}
+                  {!a && <Suggestions s={s} d={d} now={now} send={send} />}
                 </div>
               </div>
             </>
@@ -573,12 +632,31 @@ function App() {
               {s.tasks
                 .filter((t) => t.done || t.archived)
                 .map((t) => (
-                  <p key={t.id} className="mt-3">
+                  <div key={t.id} className="mt-3">
                     {t.title} · {t.done ? "Completed" : "Archived"}
-                  </p>
+                    <Outputs s={s} t={t} />
+                  </div>
+                ))}
+            </details>
+            <details className="panel mt-4">
+              <summary>Routine decisions</summary>
+              {s.tasks
+                .filter((t) => t.decisions?.length)
+                .map((t) => (
+                  <div className="row" key={t.id}>
+                    {t.title} · {t.original}
+                    {t.decisions?.map((x, i) => (
+                      <p key={i}>
+                        {local(x.at)} · {x.action} {x.to && local(x.to)}
+                      </p>
+                    ))}
+                  </div>
                 ))}
             </details>
           </>
+        )}
+        {page === "Routines" && (
+          <Routines s={s} send={send} edit={editRoutine} postpone={postpone} />
         )}
         {page === "Settings" && (
           <Settings
@@ -616,6 +694,10 @@ function App() {
           title={
             (
               {
+                unexpected: "Unexpected activity",
+                routine: "Routine template",
+                output: "Log output",
+                postpone: "Review occurrence",
                 task: task ? "Edit task" : "New task",
                 day: "Edit day",
                 correct: "Correct actual time",
@@ -627,6 +709,25 @@ function App() {
           }
           close={close}
         >
+          {modal === "unexpected" && <Unexpected send={send} />}
+          {modal === "routine" && routine && (
+            <RoutineForm r={routine} send={send} />
+          )}
+          {modal === "output" && task && <OutputForm t={task} send={send} />}
+          {modal === "postpone" && task && (
+            <Postpone
+              t={task}
+              send={send}
+              revise={
+                s.routines.some((r) => r.id === task.routine && !r.archived)
+                  ? () =>
+                      editRoutine(
+                        s.routines.find((r) => r.id === task.routine)!,
+                      )
+                  : undefined
+              }
+            />
+          )}
           {modal === "day" && <DayForm s={s} day={d} send={send} />}
           {modal === "task" && (
             <TaskForm s={s} task={task} inbox={page === "Inbox"} send={send} />
@@ -730,39 +831,7 @@ function App() {
             </form>
           )}
           {modal === "plan" && d && preview && (
-            <>
-              <p>
-                Future blocks only · {duration(preview.reserve)} reserved.
-                Omitted tasks stay on your list.
-              </p>
-              {latest(s, d) && (
-                <details>
-                  <summary>Previous plan</summary>
-                  <Timeline blocks={latest(s, d)!.blocks} d={d} />
-                </details>
-              )}
-              <Timeline blocks={preview.blocks} d={d} />
-              {[...preview.errors, ...preview.excluded].map((m, i) => (
-                <p key={i} className="warn">
-                  {m}
-                </p>
-              ))}
-              <button
-                className="primary w-full mt-4"
-                disabled={!!preview.errors.length}
-                onClick={() =>
-                  send({
-                    type: "approve",
-                    at: preview.at,
-                    remaining: preview.remaining,
-                  })
-                }
-              >
-                {preview.excluded.length
-                  ? "Accept omissions and approve"
-                  : "Approve plan"}
-              </button>
-            </>
+            <Review s={s} d={d} preview={preview} send={send} />
           )}
           {warning}
         </Modal>
