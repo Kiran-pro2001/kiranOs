@@ -57,3 +57,6 @@ test-results/
 Thumbs.db
 .idea/
 .vscode/
+
+daily-????-??-??.json*
+before-restore-*.json*

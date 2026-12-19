@@ -6,7 +6,7 @@ V1 covers Today, dynamic capacity, tasks and subtasks, fixed and recurring activ
 
 ## Proposed sequence
 
-Phases are dependency ordered. No implementation has begun. The gates below refer to [open questions](DECISIONS.md) and [tests](TESTING_STRATEGY.md).
+Phases are dependency ordered. The first implementation slice spans parts of phases 0–5 below. See [current scope](../README.md) for shipped behavior. The gates below refer to [open questions](DECISIONS.md) and [tests](TESTING_STRATEGY.md).
 
 | Phase | Deliverable | Exit evidence |
 | --- | --- | --- |
