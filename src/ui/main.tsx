@@ -8,29 +8,36 @@ import {
   OutputForm,
   Suggestions,
 } from "./adaptive";
-import { Repeat2 } from "lucide-react";
+import { Navigation } from "./navigation";
+import {
+  Button,
+  Dialog,
+  Drawer,
+  Input,
+  Metric,
+  Progress,
+  Loading,
+  ErrorState,
+  Notification,
+  Tabs,
+  EmptyState,
+} from "./components";
 import type { Routine, Template } from "../domain/model";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Sun,
   Moon,
-  Inbox,
-  Settings2,
-  History,
   Plus,
   SunMedium,
+  Inbox,
   SlidersHorizontal,
   RefreshCw,
-  X,
   ArrowRight,
   CheckCircle2,
   BatteryMedium,
   Clock3,
-  CalendarDays,
-  Layers,
-  ChevronRight,
   ClipboardList,
+  Hourglass,
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import "./style.css";
@@ -45,50 +52,29 @@ import {
   type Session,
   type Day,
 } from "../domain/model";
-import {
-  date,
-  local,
-  clock,
-  duration,
-  digits,
-  time,
-  parse,
-} from "../domain/time";
+import { date, local, clock, duration, time, parse } from "../domain/time";
 import { rank, capacity, propose, commitments } from "../scheduling/plan";
 import { DayForm, TaskForm, Settings, Submit, type Send } from "./forms";
 import { Focus, TaskList, Timeline, Log } from "./work";
 
 type Data = { state: State; revision: number; backupError: boolean };
-const links = [
-  ["Today", SunMedium],
-  ["Inbox", Inbox],
-  ["Routines", Repeat2],
-  ["History", History],
-  ["Settings", Settings2],
-] as const;
-function Modal({
-  title,
-  children,
-  close,
-}: {
-  title: string;
-  children: ReactNode;
-  close: () => void;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
+function TimeValue({ minutes }: { minutes: number }) {
+  const n = Math.round(minutes);
   return (
-    <dialog aria-label={title} ref={ref} onCancel={close}>
-      <div className="flex justify-between items-center mb-5">
-        <h2>{title}</h2>
-        <button className="icon" aria-label="Close" onClick={close}>
-          <X />
-        </button>
-      </div>
-      {children}
-    </dialog>
+    <>
+      {n >= 60 && (
+        <>
+          {Math.floor(n / 60)}
+          <em>h</em>
+        </>
+      )}
+      {(n % 60 !== 0 || n === 0) && (
+        <>
+          {n % 60}
+          <em>m</em>
+        </>
+      )}
+    </>
   );
 }
 function Summary({ s, d, now }: { s: State; d: Day; now: number }) {
@@ -103,52 +89,69 @@ function Summary({ s, d, now }: { s: State; d: Day; now: number }) {
   const planned = plan
     ? plan.blocks.reduce((n, b) => n + (b.end - b.start) / 60, 0)
     : tasks.reduce((n, t) => n + t.pref, 0);
-  const stats = [
-    [
-      "Available",
-      duration(c.available),
-      duration(c.window) + " left awake",
-      Clock3,
-    ],
-    ["Flex reserve", duration(c.reserve), "10% after essentials", Layers],
-    [
-      "Actual / " + (plan ? "planned" : "estimated"),
-      digits(actual),
-      "of " + duration(planned),
-      ClipboardList,
-    ],
-    [
-      "Daily progress",
-      tasks.length ? Math.round((done / tasks.length) * 100) + "%" : "0%",
-      done + " of " + tasks.length + " complete",
-      CheckCircle2,
-    ],
-  ] as const;
   return (
     <>
-      <div className="summary">
-        {stats.map(([name, n, sub, Icon], i) => (
-          <div key={name}>
-            <span>
-              <Icon />
-              {name}
-            </span>
-            <strong>{n}</strong>
-            <p>{sub}</p>
-            {i === 3 && <progress value={done} max={tasks.length || 1} />}
-          </div>
-        ))}
-      </div>
-      <div className="meta mb-5">
-        {plan && (
-          <span className={free < 0 ? "warn" : ""}>
-            {free < 0
-              ? duration(-free) + " over budget · Replan"
-              : duration(free) + " unallocated"}
-          </span>
-        )}
-        {!!(c.fixed + c.essential) && (
-          <span>Protected · {duration(c.fixed + c.essential)}</span>
+      <section className="summary" aria-label="Day metrics">
+        <Metric
+          label="Available capacity"
+          icon={Clock3}
+          value={<TimeValue minutes={c.available} />}
+        >
+          {duration(c.window)} left awake
+        </Metric>
+        <Metric
+          label="Flex reserve"
+          icon={Hourglass}
+          value={<TimeValue minutes={c.reserve} />}
+        >
+          {c.fixed + c.essential
+            ? duration(c.fixed + c.essential) + " protected"
+            : "10% after essentials"}
+        </Metric>
+        <Metric
+          label="Time tracked"
+          icon={ClipboardList}
+          value={
+            actual || tasks.length ? <TimeValue minutes={actual / 60} /> : "—"
+          }
+        >
+          {planned
+            ? duration(planned) + (plan ? " planned" : " estimated")
+            : "No plan yet"}
+        </Metric>
+        <Metric
+          label="Daily progress"
+          icon={CheckCircle2}
+          value={
+            tasks.length ? (
+              <>
+                {Math.round((done / tasks.length) * 100)}
+                <em>%</em>
+              </>
+            ) : (
+              "—"
+            )
+          }
+        >
+          {tasks.length ? (
+            <>
+              <span>
+                {done} of {tasks.length} complete
+              </span>
+              <Progress
+                value={done}
+                max={tasks.length}
+                label="Tasks completed"
+              />
+            </>
+          ) : (
+            "No tasks yet"
+          )}
+        </Metric>
+      </section>
+      <div className="meta warnings">
+        {plan && free < 0 && (
+          <span className="warn">{duration(-free)} over budget · Replan</span>
         )}
         {c.recovery > 0 && (
           <span className="warn">
@@ -177,6 +180,7 @@ function Summary({ s, d, now }: { s: State; d: Day; now: number }) {
 }
 function App() {
   const [data, setData] = useState<Data>();
+  const [expanded, setExpanded] = useState("");
   const [page, navigate] = useState("Today");
   const [now, tick] = useState(clock);
   const [dark, theme] = useState(localStorage.theme === "dark");
@@ -238,9 +242,12 @@ function App() {
       const key = "notice-" + b.task + b.start;
       if (localStorage[key]) continue;
       localStorage[key] = "1";
-      if ("Notification" in window && Notification.permission === "granted")
+      if (
+        "Notification" in window &&
+        window.Notification.permission === "granted"
+      )
         try {
-          new Notification("KiranOS · Upcoming commitment", {
+          new window.Notification("KiranOS · Upcoming commitment", {
             body: "Starts at " + time(b.start),
           });
         } catch {
@@ -248,7 +255,22 @@ function App() {
         }
     }
   }, [soon]);
-  if (!s || !data) return <main>{error || "Opening KiranOS…"}</main>;
+  if (!s || !data)
+    return (
+      <div className={dark ? "shell dark" : "shell"}>
+        <main>
+          {error ? (
+            <ErrorState>
+              {error}
+              <Button onClick={() => location.reload()}>Retry</Button>
+            </ErrorState>
+          ) : (
+            <Loading />
+          )}
+        </main>
+      </div>
+    );
+  const Modal = ["task", "routine", "plan"].includes(modal) ? Drawer : Dialog;
   const state = s;
   const a = active(s);
   const today = d
@@ -318,6 +340,7 @@ function App() {
             ? "Plan approved"
             : "Saved locally",
       );
+    if (ok && cmd.type === "start") setExpanded("");
     if (ok && cmd.type === "unexpected")
       tell("Recorded · choose Replan to review changes");
     if (ok && cmd.type === "output") tell("Output recorded");
@@ -371,22 +394,21 @@ function App() {
       }}
     >
       <Plus />
-      <input
+      <Input
         aria-label="Quick capture to inbox"
         ref={capture}
         placeholder="Quick capture to inbox"
         maxLength={300}
         required
       />
+      <kbd>/</kbd>
       <button title="Save to inbox" aria-label="Save to inbox">
         <ArrowRight />
       </button>
     </form>
   );
   const warning = error && (
-    <p role="alert" className="warn py-3">
-      {error} <button onClick={() => fail("")}>Dismiss</button>
-    </p>
+    <ErrorState dismiss={() => fail("")}>{error}</ErrorState>
   );
   function history(day: Day) {
     const plans = state.plans.filter((p) => p.day === day.id);
@@ -421,276 +443,302 @@ function App() {
   }
   return (
     <div className={dark ? "dark shell" : "shell"}>
-      <aside>
-        <div className="brand">
-          <span>
-            <Layers />
-          </span>
-          KiranOS
-        </div>
-        <nav>
-          {links.map(([name, Icon]) => (
-            <button
-              key={name}
-              aria-current={page === name ? "page" : undefined}
-              onClick={() => navigate(name)}
-            >
-              <Icon />
-              {name}
-              {name === "Inbox" && <small>{backlog.length}</small>}
-            </button>
-          ))}
-        </nav>
-        <button
-          className="theme"
-          onClick={() => {
-            localStorage.theme = dark ? "light" : "dark";
-            theme(!dark);
-          }}
-          aria-label="Toggle theme"
-        >
-          {dark ? <Sun /> : <Moon />}
-          <span>{dark ? "Light" : "Dark"} mode</span>
-        </button>
-        <div className="profile">
-          <b>KK</b>
-          <div>
-            Kiran Kumar<p>Local workspace</p>
-          </div>
-        </div>
-      </aside>
+      <Navigation
+        page={page}
+        navigate={(name) => {
+          setExpanded("");
+          navigate(name);
+        }}
+        count={backlog.length}
+        dark={dark}
+        toggle={() => {
+          localStorage.theme = dark ? "light" : "dark";
+          theme(!dark);
+        }}
+      />
       <main>
-        <header>
-          <div>
-            <h1>{page}</h1>
-            <p>
-              <CalendarDays />
-              {new Date((d?.wake ?? now) * 1000).toLocaleDateString("en-GB", {
-                timeZone: "Asia/Kolkata",
-                weekday: "long",
-                day: "numeric",
-                month: "long",
-                year: "numeric",
-              })}
-            </p>
-          </div>
-          {page === "Today" && d && (
-            <div className="flex flex-wrap gap-2">
-              <button className="bordered" onClick={() => show("unexpected")}>
-                <Plus />
-                Interruption
-              </button>
-              <button className="bordered" onClick={() => show("day")}>
-                <SlidersHorizontal />
-                Edit day
-              </button>
-              <button
-                className="primary"
-                onClick={() => {
-                  if (a) {
-                    show("remaining");
-                    return;
-                  }
-                  setPreview({ ...propose(s, d, now), at: now });
-                  show("plan");
-                }}
-              >
-                <RefreshCw />
-                Replan
-              </button>
+        <div className="workspace">
+          <header>
+            <div>
+              <div className="pageTitle">
+                <h1>{page}</h1>
+                <time>
+                  {new Date((d?.wake ?? now) * 1000).toLocaleDateString(
+                    "en-GB",
+                    {
+                      timeZone: "Asia/Kolkata",
+                      weekday: "long",
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                    },
+                  )}
+                </time>
+              </div>
+              {page === "Today" && d && (
+                <div className="meta status">
+                  <button onClick={() => show("day")}>
+                    <SunMedium />
+                    {d.mode} mode
+                  </button>
+                  <span>
+                    <BatteryMedium />
+                    Energy {d.energy}/5
+                  </span>
+                  <span>
+                    <Moon />
+                    {d.sleep
+                      ? duration((d.wake - d.sleep) / 60) + " sleep"
+                      : "Sleep unrecorded"}
+                  </span>
+                </div>
+              )}
             </div>
-          )}
-          {page === "Inbox" && (
-            <button className="primary" onClick={() => edit()}>
-              <Plus />
-              Add task
-            </button>
-          )}
-        </header>
-        {!modal && warning}
-        {data.backupError && (
-          <p className="warn">
-            Daily backup failed. Check free space and permissions.
-          </p>
-        )}
-        {soon.map((b) => (
-          <p key={b.task + b.start} role="status" className="notice">
-            {b.title} starts at {time(b.start)}
-          </p>
-        ))}
-        {page === "Today" &&
-          (d ? (
-            <>
-              <div className="meta status">
-                <button className="tint" onClick={() => show("day")}>
-                  <SunMedium />
-                  {d.mode} mode
+            {page === "Today" && d && (
+              <div className="dayActions">
+                <button className="bordered" onClick={() => show("unexpected")}>
+                  <Plus />
+                  Interruption
                 </button>
-                <span>
-                  <BatteryMedium /> Energy {d.energy}/5
-                </span>
-                <span>
-                  <Moon />
-                  {d.sleep
-                    ? duration((d.wake - d.sleep) / 60) + " sleep"
-                    : "Sleep unrecorded"}
-                </span>
-                <button className="ml-auto" onClick={() => show("close")}>
-                  Close day
-                  <ChevronRight />
+                <button className="bordered" onClick={() => show("day")}>
+                  <SlidersHorizontal />
+                  Edit day
+                </button>
+                <button
+                  className="solid"
+                  onClick={() => {
+                    if (a) {
+                      show("remaining");
+                      return;
+                    }
+                    setPreview({ ...propose(s, d, now), at: now });
+                    show("plan");
+                  }}
+                >
+                  <RefreshCw />
+                  Replan
                 </button>
               </div>
-              <Summary s={s} d={d} now={now} />
-              <div className="columns">
-                <div className="min-w-0">
-                  <Focus
-                    s={s}
-                    d={d}
-                    task={next}
-                    now={now}
-                    send={send}
-                    add={() => edit()}
-                    correct={fix}
-                  />
-                  <section className="panel mt-5">
-                    <div className="heading">
-                      <h2>Execution list</h2>
-                      <button className="accent" onClick={() => edit()}>
-                        <Plus />
-                        Add task
-                      </button>
-                    </div>
-                    <TaskList {...work} tasks={today} today />
-                  </section>
-                  {s.sessions.some((v) => v.day === d.id) && (
-                    <section className="panel mt-5">
-                      <h2>Time log</h2>
-                      <Log s={s} d={d} now={now} correct={fix} />
+            )}
+            {page === "Inbox" && (
+              <button className="primary" onClick={() => edit()}>
+                <Plus />
+                Add task
+              </button>
+            )}
+          </header>
+          {!modal && warning}
+          {data.backupError && (
+            <ErrorState>
+              Daily backup failed. Check free space and permissions.
+            </ErrorState>
+          )}
+          {soon.map((b) => (
+            <Notification key={b.task + b.start}>
+              {b.title} starts at {time(b.start)}
+            </Notification>
+          ))}
+          {page === "Today" &&
+            (d ? (
+              <div className="dayLayout">
+                <Summary s={s} d={d} now={now} />
+                <div className="columns todayGrid">
+                  <div className="min-w-0">
+                    <Focus
+                      s={s}
+                      d={d}
+                      checklist={!expanded}
+                      task={next}
+                      now={now}
+                      send={send}
+                      add={() => edit()}
+                      correct={fix}
+                    />
+                    {quick}
+                    <a className="jump" href="#timeline">
+                      View timeline
+                    </a>
+                    <section className="panel taskPanel">
+                      <div className="heading">
+                        <h2>Execution list</h2>
+                        <button className="accent" onClick={() => edit()}>
+                          <Plus />
+                          Add task
+                        </button>
+                      </div>
+                      <TaskList
+                        {...work}
+                        tasks={today}
+                        today
+                        selection={{ expanded, set: setExpanded }}
+                      />
                     </section>
-                  )}
+                    {s.sessions.some((v) => v.day === d.id) && (
+                      <section className="panel mt-5">
+                        <h2>Time log</h2>
+                        <Log s={s} d={d} now={now} correct={fix} />
+                      </section>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <section
+                      id="timeline"
+                      tabIndex={-1}
+                      className="panel timelinePanel"
+                    >
+                      <div className="heading">
+                        <h2>Timeline</h2>
+                        <time>{time(now)} IST</time>
+                      </div>
+                      <Timeline blocks={blocks} d={d} now={now} state={s} />
+                      <div className="timelineFoot">
+                        <span>
+                          {latest(s, d)
+                            ? duration(Math.max(0, freeBudget(s, d, now))) +
+                              " unallocated"
+                            : "Fixed times only"}
+                        </span>
+                        <Button variant="plain" onClick={() => show("close")}>
+                          <Moon />
+                          Close day
+                        </Button>
+                      </div>
+                    </section>
+                    {!a && <Suggestions s={s} d={d} now={now} send={send} />}
+                  </div>
                 </div>
-                <div className="min-w-0">
+              </div>
+            ) : (
+              <div className="columns">
+                <section className="panel">
+                  <div className="eyebrow mb-3">
+                    <SunMedium /> Daily check-in
+                  </div>
+                  <h2>Open your day</h2>
+                  <p className="mb-6 mt-2">
+                    Set your waking hours to see available focus time.
+                  </p>
+                  <DayForm s={s} send={send} />
+                </section>
+                <div>
                   <section className="panel">
                     <div className="heading">
-                      <h2>Timeline</h2>
-                      <small>IST</small>
+                      <h2>Inbox</h2>
+                      <Inbox />
                     </div>
-                    <Timeline blocks={blocks} d={d} now={now} state={s} />
-                    <p>
-                      {latest(s, d)
-                        ? "Approved plan and fixed times. Replan after edits."
-                        : "Fixed times only. Use Replan to schedule flexible work."}
-                    </p>
+                    <TaskList {...work} tasks={backlog.slice(0, 4)} />
                   </section>
                   {quick}
-                  {!a && <Suggestions s={s} d={d} now={now} send={send} />}
                 </div>
               </div>
-            </>
-          ) : (
-            <div className="columns">
-              <section className="panel">
-                <div className="eyebrow mb-3">
-                  <SunMedium /> Daily check-in
-                </div>
-                <h2>Open your day</h2>
-                <p className="mb-6 mt-2">
-                  Set your waking hours to see available focus time.
-                </p>
-                <DayForm s={s} send={send} />
+            ))}
+          {page === "Inbox" && (
+            <>
+              <p>
+                Unscheduled, future and unfinished work outside the current day.
+                Choose an execution date to move a task to Today.
+              </p>
+              {quick}
+              <section className="panel mt-5">
+                <TaskList {...work} tasks={backlog} />
               </section>
-              <div>
-                <section className="panel">
-                  <div className="heading">
-                    <h2>Inbox</h2>
-                    <Inbox />
-                  </div>
-                  <TaskList {...work} tasks={backlog.slice(0, 4)} />
-                </section>
-                {quick}
-              </div>
-            </div>
-          ))}
-        {page === "Inbox" && (
-          <>
-            <p>
-              Unscheduled, future and unfinished work outside the current day.
-              Choose an execution date to move a task to Today.
-            </p>
-            {quick}
-            <section className="panel mt-5">
-              <TaskList {...work} tasks={backlog} />
-            </section>
-          </>
-        )}
-        {page === "History" && (
-          <>
-            {[...s.days].reverse().map(history)}
-            {!s.days.length && <p>Open a day to begin recording history.</p>}
-            <details className="panel mt-4">
-              <summary>Completed and archived tasks</summary>
-              {s.tasks
-                .filter((t) => t.done || t.archived)
-                .map((t) => (
-                  <div key={t.id} className="mt-3">
-                    {t.title} · {t.done ? "Completed" : "Archived"}
-                    <Outputs s={s} t={t} />
-                  </div>
-                ))}
-            </details>
-            <details className="panel mt-4">
-              <summary>Routine decisions</summary>
-              {s.tasks
-                .filter((t) => t.decisions?.length)
-                .map((t) => (
-                  <div className="row" key={t.id}>
-                    {t.title} · {t.original}
-                    {t.decisions?.map((x, i) => (
-                      <p key={i}>
-                        {local(x.at)} · {x.action} {x.to && local(x.to)}
-                      </p>
-                    ))}
-                  </div>
-                ))}
-            </details>
-          </>
-        )}
-        {page === "Routines" && (
-          <Routines s={s} send={send} edit={editRoutine} postpone={postpone} />
-        )}
-        {page === "Settings" && (
-          <Settings
-            s={s}
-            send={send}
-            restore={async (file) => {
-              try {
-                const payload = JSON.parse(await file.text());
-                const parsed = State.parse(payload.state);
-                if (
-                  confirm(
-                    "Replace all records with " +
-                      parsed.tasks.length +
-                      " tasks and " +
-                      parsed.days.length +
-                      " days?",
-                  ) &&
-                  (await save(payload, "restore"))
-                )
-                  location.reload();
-              } catch {
-                fail("Invalid KiranOS export");
-              }
-            }}
-          />
-        )}
-      </main>
-      {message && (
-        <div className="toast" role="status">
-          {message}
+            </>
+          )}
+          {page === "History" && (
+            <>
+              <Tabs
+                label="History views"
+                items={[
+                  {
+                    name: "Execution days",
+                    content: (
+                      <>
+                        {[...s.days].reverse().map(history)}
+                        {!s.days.length && (
+                          <EmptyState>
+                            Open a day to begin recording history.
+                          </EmptyState>
+                        )}
+                      </>
+                    ),
+                  },
+                  {
+                    name: "Tasks & routines",
+                    content: (
+                      <>
+                        <details className="panel mt-4" open>
+                          <summary>Completed and archived tasks</summary>
+                          {s.tasks
+                            .filter((t) => t.done || t.archived)
+                            .map((t) => (
+                              <div key={t.id} className="mt-3">
+                                {t.title} · {t.done ? "Completed" : "Archived"}
+                                <Outputs s={s} t={t} />
+                              </div>
+                            ))}
+                        </details>
+                        <details className="panel mt-4">
+                          <summary>Routine decisions</summary>
+                          {s.tasks
+                            .filter((t) => t.decisions?.length)
+                            .map((t) => (
+                              <div className="row" key={t.id}>
+                                {t.title} · {t.original}
+                                {t.decisions?.map((x, i) => (
+                                  <p key={i}>
+                                    {local(x.at)} · {x.action}{" "}
+                                    {x.to && local(x.to)}
+                                  </p>
+                                ))}
+                              </div>
+                            ))}
+                        </details>
+                      </>
+                    ),
+                  },
+                ]}
+              />
+            </>
+          )}
+          {page === "Routines" && (
+            <Routines
+              s={s}
+              send={send}
+              edit={editRoutine}
+              postpone={postpone}
+            />
+          )}
+          {page === "Settings" && (
+            <Settings
+              s={s}
+              send={send}
+              restore={async (file) => {
+                try {
+                  const payload = JSON.parse(await file.text());
+                  const parsed = State.parse(payload.state);
+                  if (
+                    confirm(
+                      "Replace all records with " +
+                        parsed.tasks.length +
+                        " tasks and " +
+                        parsed.days.length +
+                        " days?",
+                    ) &&
+                    (await save(payload, "restore"))
+                  )
+                    location.reload();
+                } catch {
+                  fail("Invalid KiranOS export");
+                }
+              }}
+            />
+          )}
         </div>
-      )}
+      </main>
+      {message && <Notification toast>{message}</Notification>}
       {modal && (
         <Modal
+          key={modal}
           title={
             (
               {

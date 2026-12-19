@@ -1,3 +1,4 @@
+import { Button, Input, Select, Checkbox } from "./components";
 import { Preferences, preferences } from "./routines";
 import { useState, type ReactNode } from "react";
 import {
@@ -18,7 +19,11 @@ import {
 import { clock, local, parse, date } from "../domain/time";
 export type Send = (cmd: Command) => Promise<boolean>;
 export function Submit({ children }: { children: ReactNode }) {
-  return <button className="primary mt-5 w-full">{children}</button>;
+  return (
+    <Button type="submit" variant="primary" className="mt-5 w-full">
+      {children}
+    </Button>
+  );
 }
 export function DayForm({
   s,
@@ -59,7 +64,7 @@ export function DayForm({
           <span>
             <Sunrise /> Woke up
           </span>
-          <input
+          <Input
             name="wake"
             type="datetime-local"
             required
@@ -71,7 +76,7 @@ export function DayForm({
           <span>
             <Moon /> Intended bedtime
           </span>
-          <input
+          <Input
             name="bed"
             type="datetime-local"
             required
@@ -80,7 +85,7 @@ export function DayForm({
         </label>
         <label>
           Last fell asleep · optional
-          <input
+          <Input
             name="sleep"
             type="datetime-local"
             defaultValue={
@@ -90,7 +95,7 @@ export function DayForm({
         </label>
         <label>
           Energy
-          <select name="energy" defaultValue={d?.energy ?? 3}>
+          <Select name="energy" defaultValue={d?.energy ?? 3}>
             {["Very low", "Low", "Moderate", "High", "Very high"].map(
               (e, i) => (
                 <option key={e} value={i + 1}>
@@ -98,7 +103,7 @@ export function DayForm({
                 </option>
               ),
             )}
-          </select>
+          </Select>
         </label>
       </div>
       <p className="mt-3">
@@ -123,7 +128,7 @@ export function DayForm({
       {mode === "Custom" && (
         <label className="mt-3">
           Custom mode
-          <input required name="custom" defaultValue={d?.mode} />
+          <Input required name="custom" defaultValue={d?.mode} />
         </label>
       )}
       <Submit>
@@ -187,13 +192,13 @@ export function TaskForm({
     >
       <label>
         Task name
-        <input autoFocus required name="title" defaultValue={t?.title} />
+        <Input autoFocus required name="title" defaultValue={t?.title} />
       </label>
       <div className="grid grid-cols-3 gap-3 mt-4">
         {(["min", "pref", "max"] as const).map((k, i) => (
           <label key={k}>
             {["Min", "Preferred", "Max"][i]} · min
-            <input
+            <Input
               required
               type="number"
               name={k}
@@ -207,15 +212,15 @@ export function TaskForm({
       <div className="grid sm:grid-cols-2 gap-3 my-4">
         <label>
           Priority
-          <select name="priority" defaultValue={t?.priority ?? "P2"}>
+          <Select name="priority" defaultValue={t?.priority ?? "P2"}>
             {["P0", "P1", "P2", "P3"].map((p) => (
               <option key={p}>{p}</option>
             ))}
-          </select>
+          </Select>
         </label>
         <label>
           Execution date · blank for inbox
-          <input
+          <Input
             name="scheduled"
             type="date"
             defaultValue={
@@ -225,7 +230,7 @@ export function TaskForm({
         </label>
         <label>
           Deadline · IST
-          <input
+          <Input
             name="deadline"
             type="datetime-local"
             defaultValue={t?.deadline ? local(t.deadline) : ""}
@@ -233,7 +238,7 @@ export function TaskForm({
         </label>
         <label>
           Fixed start · uses preferred time
-          <input
+          <Input
             name="fixed"
             type="datetime-local"
             defaultValue={t?.fixed ? local(t.fixed) : ""}
@@ -241,12 +246,12 @@ export function TaskForm({
         </label>
       </div>
       <label className="flex items-center gap-2">
-        <input name="essential" type="checkbox" defaultChecked={t?.essential} />
+        <Checkbox name="essential" defaultChecked={t?.essential} />
         Protect as essential
       </label>
       <label className="mt-4">
         Parent goal references · comma separated
-        <input name="goal" defaultValue={t?.goal} />
+        <Input name="goal" defaultValue={t?.goal} />
       </label>
       <label className="mt-4">
         Add subtasks · one per line
@@ -257,15 +262,15 @@ export function TaskForm({
         <Preferences t={t} />
         <label>
           Backlog group
-          <select name="scope" defaultValue={t?.scope ?? "Backlog"}>
+          <Select name="scope" defaultValue={t?.scope ?? "Backlog"}>
             <option>Backlog</option>
             <option>Sprint</option>
             <option>Weekly</option>
-          </select>
+          </Select>
         </label>
         <label className="mt-3">
           Prerequisites · Ctrl to select multiple
-          <select
+          <Select
             name="dependencies"
             multiple
             defaultValue={t?.dependencies ?? []}
@@ -277,7 +282,7 @@ export function TaskForm({
                   {x.title}
                 </option>
               ))}
-          </select>
+          </Select>
         </label>
       </details>
       <Submit>
@@ -309,6 +314,7 @@ export function Settings({
   send: Send;
   restore: (file: File) => void;
 }) {
+  const [permission, showPermission] = useState("");
   return (
     <div className="panel max-w-2xl">
       <h2>Preferences</h2>
@@ -329,7 +335,7 @@ export function Settings({
         <div className="grid sm:grid-cols-2 gap-4 mt-5">
           <label>
             Sleep target · hours
-            <input
+            <Input
               name="target"
               type="number"
               min=".25"
@@ -341,7 +347,7 @@ export function Settings({
           </label>
           <label>
             Sprint anchor
-            <input
+            <Input
               type="date"
               name="anchor"
               required
@@ -350,7 +356,7 @@ export function Settings({
           </label>
           <label>
             Daily backup retention · days
-            <input
+            <Input
               name="retention"
               type="number"
               min={1}
@@ -377,7 +383,7 @@ export function Settings({
       </a>
       <label className="mt-5">
         Restore a KiranOS backup or export
-        <input
+        <Input
           type="file"
           accept=".json"
           onChange={(e) => {
@@ -397,13 +403,16 @@ export function Settings({
         <button
           className="bordered"
           onClick={async () =>
-            alert("Notifications: " + (await Notification.requestPermission()))
+            showPermission(
+              "Notifications " + (await Notification.requestPermission()),
+            )
           }
         >
           <Clock3 />
           Enable browser notifications
         </button>
       )}
+      <p role="status">{permission}</p>
     </div>
   );
 }

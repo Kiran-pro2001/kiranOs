@@ -1,3 +1,11 @@
+import {
+  Badge,
+  Checkbox,
+  Priority,
+  Countdown,
+  Completion,
+  EmptyState,
+} from "./components";
 import { Outputs } from "./adaptive";
 import { useState } from "react";
 import {
@@ -37,131 +45,144 @@ type Props = {
   send: Send;
   edit: (t: Task) => void;
 };
+function Checklist({ task, send }: { task: Task; send: Send }) {
+  return (
+    <div className="checklist">
+      {task.steps.map((step, index) => (
+        <label key={index}>
+          <Checkbox
+            checked={step.done}
+            onChange={() => send({ type: "step", id: task.id, index })}
+          />
+          <span>{step.label}</span>
+        </label>
+      ))}
+    </div>
+  );
+}
+type Selection = { expanded: string; set: (id: string) => void };
 export function TaskList({
-  s,
   tasks,
+  selection,
+  ...props
+}: { tasks: Task[]; today?: boolean; selection?: Selection } & Props) {
+  const [expanded, set] = useState("");
+  if (!tasks.length) return <EmptyState>No tasks here yet.</EmptyState>;
+  return tasks.map((t) => (
+    <TaskRow
+      key={t.id}
+      t={t}
+      selection={selection ?? { expanded, set }}
+      {...props}
+    />
+  ));
+}
+export function TaskRow({
+  s,
+  t,
   now,
   send,
   edit,
-  today = false,
+  today,
   output,
   postpone,
-}: { tasks: Task[]; today?: boolean } & Props) {
-  const [expanded, set] = useState("");
-  if (!tasks.length)
-    return <p className="py-8 text-center">No tasks here yet.</p>;
-  return tasks.map((t) => {
-    const a = active(s);
-    const open = expanded === t.id;
-    const sessions = s.sessions.filter((v) => v.task === t.id);
-    const day = current(s);
-    const allocation =
-      day && today
-        ? latest(s, day)
-            ?.blocks.filter((b) => b.task === t.id)
-            .reduce((n, b) => n + (b.end - b.start) / 60, 0)
-        : 0;
-    const actual = sessions.reduce((n, v) => n + elapsed(v, now), 0);
-    return (
-      <div className="row" key={t.id}>
-        <div className="flex items-center gap-3">
+  selection: { expanded, set },
+}: Props & { t: Task; today?: boolean; selection: Selection }) {
+  const a = active(s);
+  const open = expanded === t.id;
+  const sessions = s.sessions.filter((v) => v.task === t.id);
+  const day = current(s);
+  const allocation =
+    day && today
+      ? latest(s, day)
+          ?.blocks.filter((b) => b.task === t.id)
+          .reduce((n, b) => n + (b.end - b.start) / 60, 0)
+      : 0;
+  const actual = sessions.reduce((n, v) => n + elapsed(v, now), 0);
+  return (
+    <div className={"row taskRow " + (t.done ? "completed" : "")}>
+      <div className="taskLine">
+        <Completion
+          done={!!t.done}
+          title={t.title}
+          complete={() => send({ type: "complete", id: t.id })}
+        />
+        <div className="flex-1 min-w-0">
           <button
-            className={"box " + (t.done ? "done" : "")}
-            disabled={!!t.done}
-            aria-label={"Complete " + t.title}
-            onClick={() => send({ type: "complete", id: t.id })}
+            className={"title " + (t.done ? "line-through" : "")}
+            onClick={() => edit(t)}
           >
-            {t.done && <Check />}
+            {t.title}
           </button>
-          <div className="flex-1 min-w-0">
-            <button
-              className={"title " + (t.done ? "line-through opacity-60" : "")}
-              onClick={() => edit(t)}
-            >
-              {t.title}
-            </button>
-            <div className="meta">
-              <button onClick={() => output(t)}>Log output</button>
-              {t.routine && !t.done && (
-                <button className="accent" onClick={() => postpone(t)}>
-                  Postpone
-                </button>
-              )}
-              {t.essential && <b>Essential</b>}
-              {t.fixed && (
-                <span>
-                  <Lock />
-                  {time(t.fixed)}
-                </span>
-              )}
-              {t.release && t.release > now && (
-                <span>Available {time(t.release)}</span>
-              )}
-              {t.goal && <span>{t.goal}</span>}
-              {!today && t.scheduled && <span>{t.scheduled}</span>}
-              {t.deadline && (
-                <span className={now > t.deadline && !t.done ? "warn" : ""}>
-                  Due {date(t.deadline)} · {time(t.deadline)}
-                </span>
-              )}
-              {t.steps.length > 0 && (
-                <button
-                  aria-expanded={open}
-                  onClick={() => set(open ? "" : t.id)}
-                >
-                  <ListChecks />
-                  {t.steps.filter((x) => x.done).length}/{t.steps.length}
-                  {open ? <ChevronDown /> : <ChevronRight />}
-                </button>
-              )}
-            </div>
-          </div>
-          <b className={"priority " + t.priority}>{t.priority}</b>
-          <div className="text-right text-xs muted">
-            {duration(t.pref)} pref
-            {allocation ? (
-              <div className="accent">{duration(allocation)} allocated</div>
-            ) : null}
-            {sessions.length > 0 && (
-              <div className="accent">{digits(actual)}</div>
+          <div className="meta">
+            <button onClick={() => output(t)}>Log output</button>
+            {t.routine && !t.done && (
+              <button className="accent" onClick={() => postpone(t)}>
+                Postpone
+              </button>
+            )}
+            {t.essential && <b>Essential</b>}
+            {t.fixed && (
+              <span>
+                <Lock />
+                {time(t.fixed)}
+              </span>
+            )}
+            {t.release && t.release > now && (
+              <span>Available {time(t.release)}</span>
+            )}
+            {t.goal && <span>{t.goal}</span>}
+            {!today && t.scheduled && <span>{t.scheduled}</span>}
+            {t.deadline && (
+              <span className={now > t.deadline && !t.done ? "warn" : ""}>
+                Due {date(t.deadline)} · {time(t.deadline)}
+              </span>
+            )}
+            {t.steps.length > 0 && (
+              <button
+                aria-expanded={open}
+                onClick={() => set(open ? "" : t.id)}
+              >
+                <ListChecks />
+                {t.steps.filter((x) => x.done).length}/{t.steps.length}
+                {open ? <ChevronDown /> : <ChevronRight />}
+              </button>
             )}
           </div>
-          {today && !t.done && (
-            <button
-              disabled={!!a}
-              className={a?.task === t.id ? "tint icon" : "icon"}
-              aria-label={"Start " + t.title}
-              onClick={() => send({ type: "start", id: t.id })}
-            >
-              {a?.task === t.id ? <Timer /> : <Play />}
-            </button>
+        </div>
+        <Priority value={t.priority} />
+        <div className="taskTimes">
+          {duration(t.pref)} preferred
+          {allocation ? (
+            <div className="accent">{duration(allocation)} allocated</div>
+          ) : null}
+          {sessions.length > 0 && (
+            <div className="muted">{digits(actual)} actual</div>
           )}
         </div>
-        {t.outcome && <p className="mt-2">{t.outcome}</p>}
-        <Outputs t={t} s={s} />
-        {open && (
-          <div className="pl-8">
-            {t.steps.map((step, index) => (
-              <label className="flex items-center gap-2 mt-3" key={index}>
-                <input
-                  type="checkbox"
-                  checked={step.done}
-                  onChange={() => send({ type: "step", id: t.id, index })}
-                />
-                {step.label}
-              </label>
-            ))}
-          </div>
+        {today && !t.done && (
+          <button
+            disabled={!!a}
+            className={a?.task === t.id ? "tint icon" : "icon"}
+            aria-label={"Start " + t.title}
+            onClick={() => send({ type: "start", id: t.id })}
+          >
+            {a?.task === t.id ? <Timer /> : <Play />}
+          </button>
         )}
       </div>
-    );
-  });
+      {t.outcome && <p className="mt-2">{t.outcome}</p>}
+      <Outputs t={t} s={s} />
+      {open && <Checklist task={t} send={send} />}
+    </div>
+  );
 }
 export function Focus({
   s,
   d,
   now,
   task: t,
+  checklist,
   send,
   add,
   correct,
@@ -170,6 +191,7 @@ export function Focus({
   d: Day;
   now: number;
   task?: Task;
+  checklist: boolean;
   send: Send;
   add: () => void;
   correct: (a: Session) => void;
@@ -184,129 +206,123 @@ export function Focus({
   const left = seconds - (a ? elapsed(a, now) : 0);
   const conflict = impact(s, d, now);
   return (
-    <section className="focusArea">
-      <div className="min-w-0">
-        <div className="eyebrow">
-          <Timer />{" "}
-          {a
-            ? left < 0
-              ? "Overtime"
-              : a.running
-                ? "In focus"
-                : "Paused"
-            : "Focus session"}
-        </div>
-        <h2 className="mt-4">{t?.title ?? "Choose your first task"}</h2>
-        <p className="mt-2">
-          {t
-            ? [
-                t.priority,
-                t.goal,
-                duration(a?.preferred ?? t.pref) + " preferred",
-                duration(seconds / 60) + " allocated",
-              ]
-                .filter(Boolean)
-                .join("  ·  ")
-            : "Add work to your execution list to get started."}
-        </p>
-        {a && (
-          <p className="mt-2">
-            {digits(elapsed(a, now))} actual{" "}
-            {left < 0 ? " · +" + digits(left) + " extra" : ""}
-          </p>
-        )}
-        <div className="flex gap-2 mt-5 flex-wrap">
-          {!t ? (
-            <button className="primary" onClick={add}>
-              <Plus />
-              Add task
-            </button>
-          ) : !a ? (
-            <button
-              className="primary"
-              onClick={() => send({ type: "start", id: t.id })}
-            >
-              <Play fill="currentColor" />
-              Start focus
-            </button>
-          ) : (
-            <>
+    <section className="panel focusArea" aria-label="Focus session">
+      <div className="focusBody">
+        <div className="focusCopy">
+          <div className="focusStatus">
+            <Badge tone={left < 0 ? "warn" : "accent"}>
+              <Timer />
+              <span role="status">
+                {a
+                  ? left < 0
+                    ? "Overtime"
+                    : a.running
+                      ? "In focus"
+                      : "Paused"
+                  : "Focus session"}
+              </span>
+            </Badge>
+            {t && <Priority value={t.priority} />}
+          </div>
+          <h2>
+            {t?.title ??
+              (forDay(s, d).length
+                ? "No task ready"
+                : "Choose your first task")}
+          </h2>
+          {t?.goal && <p>{t.goal}</p>}
+          {t && (
+            <div className="focusStats">
+              <span>{duration(a?.preferred ?? t.pref)} preferred</span>
+              {(a || planned) && (
+                <span>{duration(seconds / 60)} allocated</span>
+              )}
+              {a && <span>{digits(elapsed(a, now))} actual</span>}
+            </div>
+          )}
+          <div className="focusActions">
+            {!t ? (
+              <button className="primary" onClick={add}>
+                <Plus />
+                Add task
+              </button>
+            ) : !a ? (
               <button
                 className="primary"
-                onClick={() =>
-                  send({ type: a.running ? "pause" : "resume", id: a.task })
-                }
+                onClick={() => send({ type: "start", id: t.id })}
               >
-                {a.running ? (
-                  <>
-                    <Pause />
-                    Pause
-                  </>
-                ) : (
-                  <>
-                    <Play />
-                    Resume
-                  </>
-                )}
+                <Play fill="currentColor" />
+                Start focus
               </button>
-              <button
-                className="bordered"
-                onClick={() => send({ type: "complete", id: a.task })}
-              >
-                <Check />
-                Finish
-              </button>
-              <button
-                className="icon"
-                title="Stop without completing"
-                aria-label="Stop without completing"
-                onClick={() => send({ type: "stop", id: a.task })}
-              >
-                <Square />
-              </button>
-              <button
-                className="icon"
-                title="Correct time"
-                aria-label="Correct time"
-                onClick={() => correct(a)}
-              >
-                <NotebookPen />
-              </button>
-            </>
+            ) : (
+              <>
+                <button
+                  className="primary"
+                  onClick={() =>
+                    send({ type: a.running ? "pause" : "resume", id: a.task })
+                  }
+                >
+                  {a.running ? (
+                    <>
+                      <Pause />
+                      Pause
+                    </>
+                  ) : (
+                    <>
+                      <Play />
+                      Resume
+                    </>
+                  )}
+                </button>
+                <button
+                  className="bordered"
+                  onClick={() => send({ type: "complete", id: a.task })}
+                >
+                  <Check />
+                  Finish
+                </button>
+                <button
+                  className="icon"
+                  title="Stop without completing"
+                  aria-label="Stop without completing"
+                  onClick={() => send({ type: "stop", id: a.task })}
+                >
+                  <Square />
+                </button>
+                <button
+                  className="icon"
+                  title="Correct time"
+                  aria-label="Correct time"
+                  onClick={() => correct(a)}
+                >
+                  <NotebookPen />
+                </button>
+              </>
+            )}
+          </div>
+          {conflict && conflict.delay > 0 && (
+            <p className="warn mt-2">
+              {time(conflict.next.start)} · {conflict.next.title} ·{" "}
+              {duration(conflict.delay)} conflict
+            </p>
+          )}
+          {a && now + Math.max(0, left) > d.bed && (
+            <p className="warn">Focus extends past bedtime</p>
           )}
         </div>
-        {conflict && (
-          <p className={"mt-3 " + (conflict.delay > 0 ? "warn" : "")}>
-            {time(conflict.next.start)} · {conflict.next.title}{" "}
-            {conflict.delay > 0
-              ? " · " + duration(conflict.delay) + " conflict"
-              : ""}
-          </p>
-        )}
-        {a && now + Math.max(0, left) > d.bed && (
-          <p className="warn">Focus extends past bedtime</p>
-        )}
+        {t && <Countdown left={left} total={seconds} />}
       </div>
-      <div className={"dial " + (left < 0 ? "warn" : "")}>
-        <svg viewBox="0 0 120 120" aria-hidden="true">
-          <circle cx="60" cy="60" r="55" stroke="var(--track)" />
-          <circle
-            cx="60"
-            cy="60"
-            r="55"
-            pathLength="100"
-            stroke="currentColor"
-            strokeDasharray={
-              seconds ? (Math.max(0, left) / seconds) * 100 + " 100" : "0 100"
-            }
-          />
-        </svg>
-        <strong className={Math.abs(left) >= 3600 ? "long" : ""}>
-          {left < 0 ? "+" : ""}
-          {digits(left)}
-        </strong>
-        <small>{left < 0 ? "OVERTIME" : "REMAINING"}</small>
-      </div>
+      {t && checklist && t.steps.length > 0 && (
+        <div className="subtasks">
+          <Checklist task={t} send={send} />
+        </div>
+      )}
+      {conflict && conflict.delay <= 0 && (
+        <p className="upNext">
+          <ChevronRight />
+          Next · {time(conflict.next.start)} · {conflict.next.title}
+        </p>
+      )}
     </section>
   );
 }
@@ -429,7 +445,8 @@ function DailyTimeline({
       return {
         title: task.title,
         start: v.start,
-        end: v.end ?? now,
+        // Occupy the remaining allocation in the view without recording projected time.
+        end: v.end ?? now + Math.max(0, v.allocation * 60 - seconds),
         kind: v.end ? "finished" : "active",
         detail: [
           v.end
@@ -439,7 +456,7 @@ function DailyTimeline({
             : v.running
               ? "Active"
               : "Paused",
-          digits(seconds),
+          v.end ? duration(seconds / 60) : digits(seconds) + " elapsed",
           seconds > v.allocation * 60
             ? "Overtime +" + digits(seconds - v.allocation * 60)
             : "",
@@ -458,8 +475,11 @@ function DailyTimeline({
         detail: "Completed",
       });
   const a = active(s);
+  const activeBlock =
+    blocks.find((b) => b.task === a?.task && b.start === a?.blockStart) ??
+    blocks.find((b) => b.task === a?.task && b.start <= now && b.end > now);
   for (const b of blocks) {
-    if (b.task === a?.task && a.blockStart === b.start) continue;
+    if (b === activeBlock) continue;
     const task = s.tasks.find((t) => t.id === b.task)!;
     const kind =
       task.category === "Break"
@@ -488,9 +508,12 @@ function DailyTimeline({
   let cursor = now;
   return (
     <div className="agenda">
-      <p>{time(d.wake)} · Wake up</p>
+      <p>
+        <time>{time(d.wake)}</time>
+        <span>Wake up</span>
+      </p>
       {shown.map((x, i) => {
-        const gap = Math.floor((x.start - cursor) / 60);
+        const gap = Math.floor((Math.min(x.start, d.bed) - cursor) / 60);
         cursor = Math.max(cursor, x.end);
         const overlaps = shown.some(
           (y) =>
@@ -503,27 +526,48 @@ function DailyTimeline({
         return (
           <div key={i}>
             {gap > 0 && <p className="gapLabel">{duration(gap)} open</p>}
-            <div className={"slot " + x.kind}>
-              <time>
-                {time(x.start)}
-                {date(x.start) !== date(d.wake) && " +1"}
-              </time>
-              <div>
-                {x.title}
-                <p>{x.detail}</p>
-                {overlaps && <b className="warn">Overlap</b>}
-              </div>
-            </div>
+            <TimelineBlock entry={x} wake={d.wake} overlaps={overlaps} />
           </div>
         );
       })}
-      {cursor < d.bed && (
+      {cursor + 60 <= d.bed && (
         <p className="gapLabel">{duration((d.bed - cursor) / 60)} open</p>
       )}
       <p>
-        {time(d.bed)} · Bedtime{date(d.bed) !== date(d.wake) && " +1"}
+        <time>
+          {time(d.bed)}
+          {date(d.bed) !== date(d.wake) && " +1"}
+        </time>
+        <span>Bedtime</span>
       </p>
-      <p className="my-3">Open gaps include protected reserve and recovery.</p>
+      <p className="gapNote">Gaps include reserve and recovery.</p>
+    </div>
+  );
+}
+
+export function TimelineBlock({
+  entry: x,
+  wake,
+  overlaps,
+}: {
+  entry: { kind: string; title: string; start: number; detail: string };
+  wake: number;
+  overlaps: boolean;
+}) {
+  return (
+    <div className={"slot " + x.kind}>
+      <time>
+        {time(x.start)}
+        {date(x.start) !== date(wake) && " +1"}
+      </time>
+      <span className="node" aria-hidden="true">
+        {x.kind === "finished" && <Check />}
+      </span>
+      <div className="slotCopy">
+        {x.title}
+        <p>{x.detail}</p>
+        {overlaps && <b className="warn">Overlap</b>}
+      </div>
     </div>
   );
 }

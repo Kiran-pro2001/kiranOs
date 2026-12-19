@@ -1,3 +1,4 @@
+import { Switch, EmptyState } from "./components";
 import { useState } from "react";
 import { Plus, Repeat2, Archive } from "lucide-react";
 import {
@@ -311,10 +312,9 @@ export function RoutineForm({
         <Plus />
         Mode duration override
       </button>
-      <label className="flex gap-2 items-center">
-        <input type="checkbox" name="enabled" defaultChecked={r.enabled} />
+      <Switch name="enabled" defaultChecked={r.enabled}>
         Enable automatic generation
-      </label>
+      </Switch>
       <p>
         Existing occurrences keep their original settings. Enabling generates
         any new occurrence due in the open day.
@@ -348,10 +348,7 @@ export function Routines({
             </button>
           </div>
           {!routines.length && (
-            <p>
-              Create your own routine or customize an example. Nothing runs
-              until you enable it.
-            </p>
+            <EmptyState>Create a routine or customize a starter.</EmptyState>
           )}
           {routines.map((r) => {
             const tasks = s.tasks.filter((t) => t.routine === r.id);
@@ -435,40 +432,40 @@ export function Routines({
             );
           })}
         </section>
-        <section className="panel mt-5">
-          <h2>Missed routines</h2>
-          <p>Review or skip instead of accumulating daily workload.</p>
-          {s.routines.map((r) => {
-            const missed = s.tasks.filter(
-              (t) => t.routine === r.id && t.disposition === "missed",
-            );
-            return missed.length ? (
-              <details key={r.id}>
-                <summary>
-                  {r.title} · {missed.length}
-                </summary>
-                {missed.map((t) => (
-                  <button
-                    className="bordered"
-                    key={t.id}
-                    onClick={() => postpone(t)}
-                  >
-                    {t.original} · Review
-                  </button>
-                ))}
-              </details>
-            ) : null;
-          })}
-        </section>
+        {s.tasks.some((t) => t.disposition === "missed") && (
+          <section className="panel mt-5">
+            <h2>Missed routines</h2>
+            <p>Review or skip instead of accumulating daily workload.</p>
+            {s.routines.map((r) => {
+              const missed = s.tasks.filter(
+                (t) => t.routine === r.id && t.disposition === "missed",
+              );
+              return missed.length ? (
+                <details key={r.id}>
+                  <summary>
+                    {r.title} · {missed.length}
+                  </summary>
+                  {missed.map((t) => (
+                    <button
+                      className="bordered"
+                      key={t.id}
+                      onClick={() => postpone(t)}
+                    >
+                      {t.original} · Review
+                    </button>
+                  ))}
+                </details>
+              ) : null;
+            })}
+          </section>
+        )}
       </div>
       <section className="panel self-start">
         <div className="eyebrow mb-3">
           <Repeat2 />
           Starter library
         </div>
-        <p className="mb-4">
-          Optional PRD examples. Customize before enabling.
-        </p>
+        <p className="mb-4">Customize a template before enabling it.</p>
         {starters(day).map((r) => (
           <div className="row" key={r.title}>
             <button className="title" onClick={() => edit(r)}>

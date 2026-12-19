@@ -1,0 +1,79 @@
+/* Each role has one value per theme. Tailwind utilities resolve at the point of use. */
+:root {
+  color-scheme: light;
+  --canvas: #f5f4f0;
+  --surface: #ffffff;
+  --raised: #ecebe5;
+  --border: #dadcd5;
+  --ink: #161a17;
+  --muted: #5d655f;
+  --iris: #5141b8;
+  --champagne: #8a561a;
+  --success: #246b46;
+  --error: #b93838;
+  --control: #777e77;
+  --on-iris: var(--surface);
+  --shadow-ink: #101211;
+  --space: 4px;
+  --radius-panel: 20px;
+  --radius-field: 10px;
+  --speed: 170ms;
+}
+.dark {
+  color-scheme: dark;
+  --canvas: #101211;
+  --surface: #1d211f;
+  --raised: #262c28;
+  --border: #343a35;
+  --ink: #f2efe8;
+  --muted: #acb0aa;
+  --iris: #ada4ee;
+  --champagne: #d6b78a;
+  --success: #a9d3b5;
+  --error: #f3a6a1;
+  --control: #828981;
+  --on-iris: var(--canvas);
+}
+.shell {
+  --wash: color-mix(in srgb, var(--iris) 9%, var(--surface));
+  --track: color-mix(in srgb, var(--muted) 23%, var(--surface));
+  --scrim: color-mix(in srgb, var(--shadow-ink) 50%, transparent);
+  --focus: var(--iris);
+  --warning: var(--champagne);
+  --action: var(--ink);
+  --on-action: var(--canvas);
+}
+@theme inline {
+  --color-*: initial;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-elevated: var(--raised);
+  --color-line: var(--border);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--iris);
+  --color-on-accent: var(--on-iris);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+  --color-focus: var(--focus);
+  --color-track: var(--track);
+  --color-wash: var(--wash);
+  --color-action: var(--action);
+  --color-on-action: var(--on-action);
+  --font-sans: "Inter Variable", sans-serif;
+  --spacing: var(--space);
+  --radius-card: var(--radius-panel);
+  --radius-input: var(--radius-field);
+  --text-label: 12px;
+  --text-body: 14px;
+  --text-section: 20px;
+  --text-page: 32px;
+  --text-metric: 40px;
+  --text-timer: 56px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --speed: 0ms;
+  }
+}

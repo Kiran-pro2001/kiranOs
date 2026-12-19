@@ -1,3 +1,4 @@
+import { Chart, Progress } from "./components";
 import { useState } from "react";
 import {
   active,
@@ -190,16 +191,31 @@ export function OutputForm({ t, send }: { t: Task; send: Send }) {
 }
 export function Outputs({ s, t }: { s: State; t: Task }) {
   const items = s.outputs.filter((o) => o.task === t.id);
+  const measured = items.some(
+    (o) => o.unit === t.unit && o.quantity !== undefined,
+  );
   const total = items.reduce(
     (n, o) => n + (o.unit === t.unit ? (o.quantity ?? 0) : 0),
     0,
   );
   return (
     <>
-      {t.target && (
+      {t.target && !measured && (
         <p>
-          {total} / {t.target} {t.unit}
+          Target · {t.target} {t.unit}
         </p>
+      )}
+      {t.target && measured && (
+        <Chart label={"Outcome for " + t.title}>
+          <p>
+            {total} / {t.target} {t.unit}
+          </p>
+          <Progress
+            value={total}
+            max={t.target}
+            label={"Outcome in " + (t.unit ?? "units")}
+          />
+        </Chart>
       )}
       {items.length > 0 && (
         <details>

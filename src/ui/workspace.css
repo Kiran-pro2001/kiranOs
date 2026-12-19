@@ -1,0 +1,364 @@
+.shell {
+  --rail: 216px;
+  --gut: clamp(24px, 3.2vw, 56px);
+}
+aside {
+  width: var(--rail);
+  position: fixed;
+  inset: 0 auto 0 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  padding: 28px 16px 20px;
+  transition: width var(--speed);
+}
+.brand,
+.profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 8px;
+}
+.brand {
+  font-size: 21px;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+}
+.brand > svg {
+  width: 28px;
+  height: 28px;
+}
+.brand span {
+  flex: 1;
+}
+nav {
+  margin: 48px 0 auto;
+}
+nav button,
+.theme {
+  min-height: 44px;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 0 12px;
+  color: var(--muted);
+  margin-bottom: 4px;
+  font-weight: 500;
+}
+nav button[aria-current],
+nav button[aria-current]:hover {
+  background: var(--raised);
+  color: var(--ink);
+  font-weight: 600;
+}
+nav button:hover,
+.theme:hover {
+  background: var(--canvas);
+}
+nav small {
+  margin-left: auto;
+}
+.profile {
+  margin-top: 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  font-weight: 550;
+}
+.profile b {
+  border-radius: 50%;
+  background: var(--raised);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  font: inherit;
+  font-size: 13px;
+  flex: none;
+}
+.profile p {
+  font-size: 12px;
+}
+main {
+  margin-left: var(--rail);
+  transition: margin var(--speed);
+}
+main > .workspace {
+  max-width: 1512px;
+  margin-inline: auto;
+  padding: 28px var(--gut) 64px;
+}
+header,
+.heading,
+.pageTitle,
+.dayActions,
+.meta,
+.timelineFoot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+header,
+.heading,
+.timelineFoot {
+  justify-content: space-between;
+}
+header {
+  margin-bottom: 24px;
+}
+.heading {
+  margin-bottom: 16px;
+}
+.heading button:not(.title) {
+  font-size: 13px;
+}
+.pageTitle {
+  gap: 16px;
+}
+.pageTitle time {
+  font-size: 14px;
+  border-left: 1px solid var(--border);
+  padding-left: 16px;
+}
+.dayActions {
+  gap: 8px;
+}
+.meta {
+  color: var(--muted);
+  font-size: 12px;
+  gap: 4px 12px;
+}
+.meta:empty {
+  display: none;
+}
+.status {
+  font-size: 13px;
+  margin-top: 6px;
+  gap: 4px 16px;
+}
+.status button {
+  color: var(--ink);
+}
+.warnings:not(:empty) {
+  margin-bottom: 16px;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(304px, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.panel {
+  background: var(--surface);
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+.row {
+  padding-block: 16px;
+  border-top: 1px solid var(--border);
+}
+.row:last-child {
+  padding-bottom: 0;
+}
+.row .heading {
+  margin-bottom: 4px;
+}
+.title {
+  font-size: 15px;
+  text-align: left;
+  display: block;
+  font-weight: 550;
+  max-width: 100%;
+}
+.quick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 4px 12px 4px 16px;
+  color: var(--muted);
+  margin: 16px 0;
+}
+.quick input:not([type="checkbox"]) {
+  border: 0;
+  padding: 8px 0;
+  margin: 0;
+  outline: 0;
+  background: transparent;
+}
+.quick button {
+  min-width: 36px;
+  min-height: 36px;
+}
+kbd {
+  border: 1px solid var(--border);
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+@media (min-width: 1101px) {
+  .shell:has(aside.compact) {
+    --rail: 80px;
+  }
+  .compact :is(.brand span, nav span, nav small, .theme span, .profile div) {
+    display: none;
+  }
+  .compact .brand {
+    flex-direction: column;
+  }
+  .compact :is(nav button, .theme, .profile) {
+    justify-content: center;
+  }
+  .compact nav {
+    margin-top: 12px;
+  }
+}
+@media (max-width: 1100px) {
+  aside,
+  main {
+    transition: none;
+  }
+  .shell {
+    --rail: 72px;
+    --gut: 20px;
+  }
+  aside {
+    padding: 24px 12px;
+  }
+  aside
+    :is(
+      .collapseNav,
+      .brand span,
+      nav span,
+      nav small,
+      .theme span,
+      .profile div
+    ) {
+    display: none;
+  }
+  aside :is(.brand, nav button, .theme, .profile) {
+    justify-content: center;
+  }
+  .panel {
+    padding: 20px;
+  }
+  .columns {
+    gap: 16px;
+  }
+}
+@media (max-width: 960px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  main > .workspace {
+    padding-top: 20px;
+  }
+  .pageTitle {
+    gap: 8px;
+  }
+  .pageTitle time {
+    border: 0;
+    padding: 0;
+  }
+  .dayActions button {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 760px) {
+  .shell {
+    --rail: 0px;
+    --gut: 16px;
+  }
+  aside {
+    position: static;
+    width: 100%;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    padding: 8px 12px;
+  }
+  aside .brand span,
+  .shell aside nav button span {
+    display: block;
+  }
+  .brand {
+    font-size: 18px;
+    gap: 8px;
+    padding: 0 4px;
+  }
+  .brand > svg {
+    width: 24px;
+    height: 24px;
+  }
+  aside .profile {
+    display: none;
+  }
+  .theme {
+    width: 40px;
+    margin: 0;
+    min-height: 40px;
+  }
+  nav {
+    margin: 4px 0 0;
+    order: 3;
+    display: flex;
+    gap: 0;
+    width: 100%;
+  }
+  nav button {
+    flex-direction: column;
+    gap: 3px;
+    padding: 6px 0;
+    font-size: 12px;
+    margin: 0;
+  }
+  .panel {
+    padding: 16px;
+  }
+  .heading {
+    gap: 8px;
+  }
+  header {
+    margin-bottom: 16px;
+  }
+  .pageTitle {
+    gap: 12px;
+  }
+  .pageTitle time {
+    font-size: 13px;
+  }
+  .dayActions {
+    width: 100%;
+    gap: 6px;
+  }
+  .dayActions button {
+    flex: 1 1 auto;
+    padding-inline: 6px;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .dayActions svg {
+    width: 16px;
+  }
+  .status {
+    gap: 4px 12px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 370px) {
+  .dayActions svg {
+    display: none;
+  }
+  .shell {
+    --gut: 12px;
+  }
+}
