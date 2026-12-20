@@ -1,3 +1,4 @@
+import { goalNames } from "../domain/goals";
 import {
   Badge,
   Checkbox,
@@ -131,7 +132,7 @@ export function TaskRow({
             {t.release && t.release > now && (
               <span>Available {time(t.release)}</span>
             )}
-            {t.goal && <span>{t.goal}</span>}
+            {goalNames(s, t) && <span>{goalNames(s, t)}</span>}
             {!today && t.scheduled && <span>{t.scheduled}</span>}
             {t.deadline && (
               <span className={now > t.deadline && !t.done ? "warn" : ""}>
@@ -230,7 +231,7 @@ export function Focus({
                 ? "No task ready"
                 : "Choose your first task")}
           </h2>
-          {t?.goal && <p>{t.goal}</p>}
+          {t && goalNames(s, t) && <p>{goalNames(s, t)}</p>}
           {t && (
             <div className="focusStats">
               <span>{duration(a?.preferred ?? t.pref)} preferred</span>

@@ -1,4 +1,11 @@
 import {
+  changeGoals,
+  checkLinks,
+  recordProgress,
+  resolveNames,
+} from "./goalActions";
+import { outputDay } from "./goals";
+import {
   Command,
   current,
   active,
@@ -15,6 +22,28 @@ function requireThat(ok: unknown, message: string): asserts ok {
 }
 export function apply(s: State, raw: unknown, now: number) {
   const cmd = Command.parse(raw);
+  if (
+    cmd.type === "goal" ||
+    cmd.type === "product" ||
+    cmd.type === "reviewGoal" ||
+    cmd.type === "closeSprint"
+  )
+    changeGoals(s, cmd, now);
+  else execute(s, cmd, now);
+  recordProgress(s, now, cmd.type);
+}
+function execute(
+  s: State,
+  cmd: Exclude<
+    Command,
+    { type: "goal" | "product" | "reviewGoal" | "closeSprint" }
+  >,
+  now: number,
+) {
+  if (cmd.type === "task" || cmd.type === "routine") {
+    cmd.value.goalIds ??= resolveNames(s, cmd.value.goal.split(","), now);
+    checkLinks(s, cmd.value.goalIds);
+  }
   const d = current(s),
     a = active(s);
   const id = () => crypto.randomUUID();
@@ -69,6 +98,7 @@ export function apply(s: State, raw: unknown, now: number) {
       );
       s.sessions.push({
         task: taskId,
+        goalIds: [],
         id: id(),
         day: d.id,
         start: cmd.start,
@@ -218,6 +248,11 @@ export function apply(s: State, raw: unknown, now: number) {
   const t = s.tasks.find((t) => t.id === cmd.id);
   if (cmd.type === "output") {
     requireThat(t, "Unknown task");
+    if (cmd.recordId)
+      requireThat(
+        !s.outputs.some((o) => o.id === cmd.recordId),
+        "Output already recorded",
+      );
     const v = cmd.value;
     requireThat(v.quantity === undefined || v.unit.trim(), "Provide a unit");
     requireThat(
@@ -238,6 +273,7 @@ export function apply(s: State, raw: unknown, now: number) {
         max: 60,
         priority: "P2",
         goal: t.goal,
+        goalIds: t.goalIds,
         essential: false,
         scheduled: null,
         fixed: null,
@@ -248,15 +284,16 @@ export function apply(s: State, raw: unknown, now: number) {
       });
     s.outputs.push({
       ...v,
-      id: id(),
+      id: cmd.recordId ?? id(),
       task: t.id,
       at: now,
+      logicalDate: outputDay(s, now),
+      goalIds: t.goalIds ?? [],
       goals: [
         ...new Set(
-          t.goal
-            .split(",")
-            .map((x) => x.trim())
-            .filter(Boolean),
+          (t.goalIds ?? []).map(
+            (id) => s.goals.find((g) => g.id === id)!.title,
+          ),
         ),
       ],
       followupId,
@@ -384,6 +421,7 @@ export function apply(s: State, raw: unknown, now: number) {
     const allocation = block ? (block.end - block.start) / 60 : t.pref;
     s.sessions.push({
       task: t.id,
+      goalIds: t.goalIds ?? [],
       day: d.id,
       id: id(),
       start: now,

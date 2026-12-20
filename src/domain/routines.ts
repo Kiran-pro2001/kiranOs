@@ -75,6 +75,7 @@ export function generate(s: State) {
         title: r.title,
         description: r.description,
         goal: r.goal,
+        goalIds: r.goalIds,
         category: r.category,
         priority: r.priority,
         essential: r.essential || r.category === "Break",

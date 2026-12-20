@@ -1,3 +1,4 @@
+import { relevance } from "../domain/goals";
 import {
   latest,
   forDay,
@@ -79,11 +80,11 @@ export function recommendations(s: State, d: Day, now: number) {
           c.start + t.min * 60 <= t.deadline) &&
         t.min <= minutes,
     )
-    .sort((a, b) => rank(a, b, now, d.mode))
+    .sort((a, b) => rank(a, b, now, d.mode, s))
     .slice(0, 4);
   return { minutes, suggestions };
 }
-export function explain(t: Task, now: number) {
+export function explain(t: Task, now: number, s?: State) {
   const due = t.deadline
     ? t.deadline < now
       ? "Overdue"
@@ -93,6 +94,7 @@ export function explain(t: Task, now: number) {
     : "";
   return [
     t.scope ?? "Backlog",
+    s ? relevance(s, t, now).reason : "",
     due,
     t.priority,
     "alignment " + (t.alignment ?? 0) + "/5",

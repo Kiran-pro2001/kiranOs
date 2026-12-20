@@ -218,6 +218,7 @@ test("design system across themes and viewports", async ({
           "Inbox",
           "History",
           "Settings",
+          "Goals",
           "Routines",
         ]) {
           await button(screen).click();

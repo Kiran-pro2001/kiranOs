@@ -1,3 +1,4 @@
+import { relevance, goalNames } from "../domain/goals";
 import {
   active,
   latest,
@@ -8,7 +9,7 @@ import {
   type Block,
   type Task,
 } from "../domain/model";
-export function score(t: Task, now: number, mode: string) {
+export function score(t: Task, now: number, mode: string, s?: State) {
   const urgent = t.deadline
     ? t.deadline < now
       ? 9
@@ -22,12 +23,13 @@ export function score(t: Task, now: number, mode: string) {
     (t.alignment ?? 0) * 2 +
     (3 - Number(t.priority[1])) * 3 +
     urgent +
+    (s ? relevance(s, t, now).bonus : 0) +
     (mode === "Founder" && t.category === "Entrepreneurship" ? 25 : 0)
   );
 }
-export function rank(a: Task, b: Task, now = 0, mode = "") {
+export function rank(a: Task, b: Task, now = 0, mode = "", s?: State) {
   return (
-    score(b, now, mode) - score(a, now, mode) ||
+    score(b, now, mode, s) - score(a, now, mode, s) ||
     (a.deadline ?? Infinity) - (b.deadline ?? Infinity) ||
     a.id.localeCompare(b.id)
   );
@@ -210,7 +212,7 @@ export function propose(s: State, d: Day, at: number, remaining?: number) {
   let budget = c.available;
   const ordered = c.flex.sort(
     (a, b) =>
-      Number(b.essential) - Number(a.essential) || rank(a, b, at, d.mode),
+      Number(b.essential) - Number(a.essential) || rank(a, b, at, d.mode, s),
   );
   const queue = [...ordered];
   // Resolve prerequisites before dependents while keeping stable priority order.
@@ -230,7 +232,12 @@ export function propose(s: State, d: Day, at: number, remaining?: number) {
     (t.essential ? errors : excluded).push("Circular dependency · " + t.title);
   function place(t: Task) {
     const reject = (why: string) =>
-      (t.essential ? errors : excluded).push(why + " · " + t.title);
+      (t.essential ? errors : excluded).push(
+        [why, t.title, goalNames(s, t)]
+          .filter(Boolean)
+          .join(" · ")
+          .slice(0, 400),
+      );
     if (!t.pref) {
       excluded.push("Allocation spent · complete or update " + t.title);
       return;

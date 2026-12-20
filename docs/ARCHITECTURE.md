@@ -38,3 +38,7 @@ A timer display derives elapsed time from segment boundaries. A sleeping laptop 
 ## Extension path
 
 Reuse the domain and views behind a desktop adapter using local commands or the existing service. Evaluate native notifications on each OS. Optional Supabase sync would require opt-in, deletion and conflict rules, stable IDs and offline reconciliation. Google Calendar work and personal blocks need source identity, permission boundaries and explicit conflict review before write-back. Android requires its own storage and reminder validation. Website and notification blocking depend on platform permissions. None is a V1 dependency.
+
+## Phase 4 implementation
+
+The shared domain separates [goal schemas](../src/domain/goalModel.ts), [read-only calculations](../src/domain/goals.ts) and [goal mutations](../src/domain/goalActions.ts). The existing save endpoint accepts goal, product, reviewGoal and closeSprint commands under the same optimistic revision and SQLite transaction as task edits. The service retains original and revised fields, history and reviewed performance. The client uses the pure calculations for live progress, sprint dates and ranking. Generating a preview remains a separate user action. See [schema 3](DATABASE_SCHEMA.md) for legacy attribution and recovery.

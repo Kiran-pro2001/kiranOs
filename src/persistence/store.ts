@@ -1,3 +1,4 @@
+import { upgradeReferences, validateGoals } from "../domain/goalActions";
 import Database from "better-sqlite3";
 import {
   mkdirSync,
@@ -13,7 +14,10 @@ import { State, empty } from "../domain/model";
 import { apply } from "../domain/actions";
 import { date, clock } from "../domain/time";
 import { z } from "zod";
+const sources = ["routines", "tasks", "outputs", "sessions"] as const;
 const tables = [
+  "goals",
+  "reviews",
   "days",
   "routines",
   "tasks",
@@ -37,6 +41,20 @@ export const migrations = [
   `CREATE TABLE routines(id TEXT PRIMARY KEY, body TEXT NOT NULL CHECK(json_valid(body)));
 CREATE TABLE outputs(id TEXT PRIMARY KEY,body TEXT NOT NULL CHECK(json_valid(body)),task TEXT GENERATED ALWAYS AS (json_extract(body,'$.task')) REFERENCES tasks(id));
 CREATE UNIQUE INDEX occurrence ON tasks(json_extract(body,'$.routine'),json_extract(body,'$.original')) WHERE json_extract(body,'$.routine') IS NOT NULL;`,
+  `CREATE TABLE goals(id TEXT PRIMARY KEY,body TEXT NOT NULL CHECK(json_valid(body)),
+ parent TEXT GENERATED ALWAYS AS (json_extract(body,'$.parent')) REFERENCES goals(id) DEFERRABLE INITIALLY DEFERRED);
+ CREATE INDEX goal_parent ON goals(parent);
+ CREATE TABLE reviews(id TEXT PRIMARY KEY,body TEXT NOT NULL CHECK(json_valid(body)));
+ CREATE UNIQUE INDEX closed_cycle ON reviews(json_extract(body,'$.start')) WHERE json_extract(body,'$.kind')='Sprint';
+ ` +
+    sources
+      .map(
+        (source) => `
+ CREATE TABLE ${source}_goals(source TEXT REFERENCES ${source}(id) ON DELETE CASCADE, goal TEXT REFERENCES goals(id),PRIMARY KEY(source,goal));
+ CREATE INDEX ${source}_by_goal ON ${source}_goals(goal);
+ `,
+      )
+      .join(""),
 ];
 const checksum = (state: unknown) =>
   createHash("sha256")
@@ -51,12 +69,12 @@ const checksum = (state: unknown) =>
     )
     .digest("hex");
 export function pack(state: State) {
-  return { version: 2, created: clock(), state, checksum: checksum(state) };
+  return { version: 3, created: clock(), state, checksum: checksum(state) };
 }
 export function unpack(data: unknown) {
   const file = z
     .object({
-      version: z.union([z.literal(1), z.literal(2)]),
+      version: z.union([z.literal(1), z.literal(2), z.literal(3)]),
       state: z.unknown(),
       checksum: z.string(),
     })
@@ -86,6 +104,8 @@ export function unpack(data: unknown) {
     )
   )
     throw Error("Inconsistent history");
+  if (file.version < 3) upgradeReferences(s, clock());
+  validateGoals(s);
   return s;
 }
 export function openStore(dir: string) {
@@ -117,7 +137,44 @@ export function openStore(dir: string) {
     db.prepare("INSERT OR IGNORE INTO profile VALUES(1,0,?)").run(
       JSON.stringify(empty().settings),
     );
+    if (version > 0 && version < 3) {
+      const { state } = read();
+      upgradeReferences(state, clock());
+      validateGoals(state);
+      State.parse(state);
+      persist(state);
+      if (
+        (db.pragma("foreign_key_check") as unknown[]).length ||
+        db.pragma("integrity_check", { simple: true }) !== "ok"
+      )
+        throw Error("Migration verification failed");
+    }
   })();
+  function persist(s: State) {
+    for (const table of tables) {
+      const write = db.prepare(
+        "INSERT INTO " +
+          table +
+          " VALUES(?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body WHERE body<>excluded.body",
+      );
+      for (const item of s[table]) write.run(item.id, JSON.stringify(item));
+    }
+
+    for (const source of sources) {
+      const remove = db.prepare(
+        "DELETE FROM " +
+          source +
+          "_goals WHERE source=? AND goal NOT IN (SELECT value FROM json_each(?))",
+      );
+      const link = db.prepare(
+        "INSERT OR IGNORE INTO " + source + "_goals VALUES(?,?)",
+      );
+      for (const row of s[source]) {
+        remove.run(row.id, JSON.stringify(row.goalIds ?? []));
+        for (const goal of row.goalIds ?? []) link.run(row.id, goal);
+      }
+    }
+  }
   function read() {
     const profile = db.prepare("SELECT * FROM profile").get() as {
       revision: number;
@@ -170,14 +227,7 @@ export function openStore(dir: string) {
         for (const table of [...tables].reverse())
           db.exec("DELETE FROM " + table);
       } else apply(s, command, now);
-      for (const table of tables) {
-        const write = db.prepare(
-          "INSERT INTO " +
-            table +
-            " VALUES(?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body WHERE body<>excluded.body",
-        );
-        for (const item of s[table]) write.run(item.id, JSON.stringify(item));
-      }
+      persist(s);
       db.prepare("UPDATE profile SET revision=revision+1,settings=?").run(
         JSON.stringify(s.settings),
       );

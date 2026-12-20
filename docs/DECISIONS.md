@@ -52,3 +52,11 @@ Resolve before the relevant phase in the [roadmap](V1_ROADMAP.md). No answer is 
 8. **Q8 · Outcomes** — Which goal metrics and units matter first? How should shared output credit, revenue currency, retention cohorts and decision criteria be defined?
 
 When resolved, add the date, answer, rationale and affected requirement and test identifiers. Keep prior decisions traceable.
+
+## Phase 4 · Goals, sprints and outcomes
+
+**Confirmed** — R06, R20, R25–R27, R30–R32 now require relational goal IDs, multiple associations, explicit measurement definitions and frozen reviews. This supersedes the Phase 3 text-only reference choice. Sprint boundaries remain fixed relative to the configurable anchor. Use wake dates for attribution and true timestamps for execution history. Replan remains explicit. No starter goals are activated.
+
+**Implementation choices** — Each goal has one optional parent and can span overlapping reporting periods. Weekly, monthly, quarterly and annual dates default to calendar periods. A new quota period is an explicit draft. The sprint uses exactly three dates. The highest applicable goal score influences eligible work once. Manual measurements handle non-additive indicators such as conversion and current customer counts. Carrying a weighted objective or resizing a checklist without matching items creates a manual successor, avoiding invented milestones. See [storage](DATABASE_SCHEMA.md) and [ranking](SCHEDULING_ENGINE.md).
+
+**Still open** — Q4 and Q8 include personal score weights, cohort definitions, currency conventions, review thresholds and whether repeated quotas should generate new drafts automatically. Linear pace and draft target values are editable planning aids or implementation rules, never personal commitments.

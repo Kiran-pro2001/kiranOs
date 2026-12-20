@@ -1,3 +1,4 @@
+import { GoalLinks } from "./goalEditor";
 import { Button, Input, Select, Checkbox } from "./components";
 import { Preferences, preferences } from "./routines";
 import { useState, type ReactNode } from "react";
@@ -184,7 +185,8 @@ export function TaskForm({
             fixed,
             deadline,
             essential: f.has("essential"),
-            goal: val("goal"),
+            goal: "",
+            goalIds: f.getAll("goalIds").map(String),
           },
           steps,
         });
@@ -249,10 +251,7 @@ export function TaskForm({
         <Checkbox name="essential" defaultChecked={t?.essential} />
         Protect as essential
       </label>
-      <label className="mt-4">
-        Parent goal references · comma separated
-        <Input name="goal" defaultValue={t?.goal} />
-      </label>
+      <GoalLinks s={s} ids={t?.goalIds} />
       <label className="mt-4">
         Add subtasks · one per line
         <textarea name="steps" rows={3} />

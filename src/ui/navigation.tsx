@@ -4,6 +4,7 @@ import {
   Moon,
   Inbox,
   Repeat2,
+  Target,
   History,
   Settings2,
   PanelLeftClose,
@@ -14,6 +15,7 @@ const links = [
   ["Today", SunMedium],
   ["Inbox", Inbox],
   ["Routines", Repeat2],
+  ["Goals", Target],
   ["History", History],
   ["Settings", Settings2],
 ] as const;

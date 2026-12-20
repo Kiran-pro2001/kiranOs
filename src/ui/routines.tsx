@@ -1,3 +1,4 @@
+import { GoalLinks } from "./goalEditor";
 import { Switch, EmptyState } from "./components";
 import { useState } from "react";
 import { Plus, Repeat2, Archive } from "lucide-react";
@@ -134,9 +135,11 @@ function Durations({
   );
 }
 export function RoutineForm({
+  s,
   r,
   send,
 }: {
+  s: State;
   r: Template | Routine;
   send: Send;
 }) {
@@ -169,7 +172,8 @@ export function RoutineForm({
             ...bounds(),
             title: val("title"),
             description: val("description"),
-            goal: val("goal"),
+            goal: "",
+            goalIds: f.getAll("goalIds").map(String),
             priority: val("priority") as Template["priority"],
             essential: f.has("essential"),
             enabled: f.has("enabled"),
@@ -262,10 +266,7 @@ export function RoutineForm({
         Essential · protect minimum
       </label>
       <Preferences t={r} />
-      <label>
-        Parent goals · comma separated
-        <input name="goal" defaultValue={r.goal} />
-      </label>
+      <GoalLinks s={s} ids={r?.goalIds} />
       <label>
         Subtasks · one per line
         <textarea name="steps" defaultValue={r.steps.join("\n")} />

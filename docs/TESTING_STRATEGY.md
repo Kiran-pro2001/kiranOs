@@ -37,3 +37,9 @@ After `npm run build`, run `npm run test:browser` for both Chrome workflows. The
 - **Storage and services** — Exercise foreign keys, transactional rollback, concurrent start attempts, crash recovery, idempotent occurrence generation and reminder reconciliation. Compare distinct segment totals before and after restore.
 - **UI and platform** — Simulate clock progression, then verify real notification permission and delivery on the target OS. Test keyboard navigation, focus return, contrast, screen-reader announcements and absence of per-second announcements. Repeat the full day offline with the network disabled.
 - **Release evidence** — Record fixture version, policy version, zone, environment, expected and observed results. Treat silent mutations, data loss, unreported conflicts and inaccurate actuals as release blockers. Track unresolved delivery limitations explicitly.
+
+## Phase 4 regression coverage
+
+Run npm test for [goal scenarios](../tests/goals.test.ts) alongside timer, routine and scheduler suites. The isolated version 2 fixture includes text labels, an approved plan, an active timer and a cross-midnight output. Verify the prior copy, UUID persistence, restore, join counts and integrity. Additional cases cover invalid relationships, exact units, weighted progress, revisions, fixed cycles, carry decisions, ranking and quarter reviews. The earlier version 1 upgrade remains covered.
+
+After npm run build, run npm run test:browser. The [Goals workflow](../tests/goals.spec.ts) creates and links a goal, records output, reloads, closes the sprint, checks the remaining target and saves a pivot on a draft product. The design suite traverses all six sections in both themes at five viewport sizes. Use only the disposable service on port 4318 for these workflows.

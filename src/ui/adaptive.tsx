@@ -1,4 +1,5 @@
-import { Chart, Progress } from "./components";
+import { ancestry, relevance } from "../domain/goals";
+import { Input, Chart, Progress } from "./components";
 import { useState } from "react";
 import {
   active,
@@ -49,9 +50,11 @@ export function Review({
           preview.blocks.slice(0, i).filter((x) => x.task === b.task).length
         ];
         const locked = b.locked || active(s)?.task === b.task;
+        const reason = locked ? "" : relevance(s, t, preview.at).reason;
         return (
           <div className="row" key={i}>
             <h3>{b.title}</h3>
+            {reason && <p>{reason}</p>}
             <p>
               {previousBlock
                 ? time(previousBlock.start) + "–" + time(previousBlock.end)
@@ -133,7 +136,11 @@ export function Review({
     </>
   );
 }
-export function OutputForm({ t, send }: { t: Task; send: Send }) {
+export function OutputForm({ s, t, send }: { s: State; t: Task; send: Send }) {
+  const [recordId] = useState(() => crypto.randomUUID());
+  const measures = ancestry(s, t.goalIds).filter(
+    (g) => g.method === "Quantity",
+  );
   return (
     <form
       className="stack"
@@ -143,8 +150,10 @@ export function OutputForm({ t, send }: { t: Task; send: Send }) {
         const val = (name: string) => String(form.get(name)).trim();
         send({
           type: "output",
+          recordId,
           id: t.id,
           value: {
+            definition: val("definition"),
             quantity: val("quantity") ? +val("quantity") : undefined,
             unit: val("unit"),
             notes: val("notes"),
@@ -166,9 +175,29 @@ export function OutputForm({ t, send }: { t: Task; send: Send }) {
         </label>
         <label>
           Measurement unit
-          <input name="unit" defaultValue={t.unit} />
+          <input name="unit" defaultValue={t.unit || measures[0]?.unit} />
         </label>
       </div>
+      <label>
+        Completion definition · optional
+        <Input
+          name="definition"
+          list="definitions"
+          defaultValue={measures.length === 1 ? measures[0].definition : ""}
+        />
+      </label>
+      <datalist id="definitions">
+        {measures.map((g) => (
+          <option key={g.id} value={g.definition}>
+            {g.title}
+          </option>
+        ))}
+      </datalist>
+      {measures.map((g) => (
+        <p key={g.id}>
+          {g.title} · {g.unit} · {g.definition || "No definition"}
+        </p>
+      ))}
       <label>
         Notes
         <textarea name="notes" />
@@ -418,7 +447,7 @@ export function Suggestions({
           >
             Add to Today · {t.title}
           </button>
-          <p>{explain(t, now)}</p>
+          <p>{explain(t, now, s)}</p>
         </div>
       ))}
     </section>

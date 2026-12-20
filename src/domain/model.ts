@@ -1,3 +1,4 @@
+import { Goal, Review, goalCommands } from "./goalModel";
 import { z } from "zod";
 import { date } from "./time";
 const text = z.string().trim().min(1).max(300);
@@ -20,6 +21,7 @@ export type DayInput = z.infer<typeof DayInput>;
 const Day = DayInput.safeExtend({ id: key, closed: instant.nullable() });
 export type Day = z.infer<typeof Day>;
 const preferences = {
+  goalIds: z.array(key).optional(),
   category: z.string().max(120).optional(),
   alignment: z.int().min(0).max(5).optional(),
   energy: z.int().min(1).max(5).optional(),
@@ -91,6 +93,7 @@ const Routine = Template.safeExtend({
 });
 export type Routine = z.infer<typeof Routine>;
 const OutputInput = z.object({
+  definition: z.string().trim().max(300).optional(),
   quantity: z.number().nonnegative().optional(),
   unit: z.string().max(100),
   notes: z.string().max(5000),
@@ -99,6 +102,8 @@ const OutputInput = z.object({
   followup: z.string().max(300),
 });
 const Output = OutputInput.extend({
+  goalIds: z.array(key).optional(),
+  logicalDate: z.iso.date().optional(),
   id: key,
   at: instant,
   task: key,
@@ -154,6 +159,7 @@ const Task = Fields.safeExtend({
 });
 export type Task = z.infer<typeof Task>;
 const Session = z.object({
+  goalIds: z.array(key).optional(),
   id: key,
   task: key,
   day: key,
@@ -197,6 +203,8 @@ const Plan = z.object({
   reserve: z.int().nonnegative(),
 });
 export const State = z.object({
+  goals: z.array(Goal).default([]),
+  reviews: z.array(Review).default([]),
   routines: z.array(Routine).default([]),
   outputs: z.array(Output).default([]),
   days: z.array(Day),
@@ -207,6 +215,8 @@ export const State = z.object({
 });
 export type State = z.infer<typeof State>;
 export const empty = (): State => ({
+  goals: [],
+  reviews: [],
   routines: [],
   outputs: [],
   days: [],
@@ -228,6 +238,7 @@ export const forDay = (s: State, d: Day) =>
 export const latest = (s: State, d: Day) =>
   s.plans.findLast((p) => p.day === d.id);
 export const Command = z.discriminatedUnion("type", [
+  ...goalCommands,
   z.object({ type: z.literal("routine"), id: key.optional(), value: Template }),
   z.object({
     type: z.literal("toggle"),
@@ -240,7 +251,12 @@ export const Command = z.discriminatedUnion("type", [
     to: instant.nullable(),
     future: z.boolean(),
   }),
-  z.object({ type: z.literal("output"), id: key, value: OutputInput }),
+  z.object({
+    type: z.literal("output"),
+    recordId: key.optional(),
+    id: key,
+    value: OutputInput,
+  }),
   z.object({
     type: z.literal("unexpected"),
     title: text,

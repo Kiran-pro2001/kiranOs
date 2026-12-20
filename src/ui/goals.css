@@ -1,0 +1,82 @@
+.goalRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 42%);
+  align-items: center;
+  gap: 16px;
+}
+.goalRow .title {
+  margin: 4px 0;
+}
+.goalResult .heading {
+  margin-bottom: 4px;
+}
+.goalResult progress {
+  width: 100%;
+  margin-bottom: 4px;
+}
+.goalLinks {
+  max-height: 240px;
+  overflow: auto;
+  padding: 8px;
+}
+.goalLinks label {
+  padding-block: 6px;
+}
+.goalTools :is(input, select) {
+  margin: 0;
+  width: auto;
+}
+.dailyGoal {
+  flex-wrap: wrap;
+  max-width: 100%;
+  text-align: left;
+}
+.dailyGoal span {
+  max-width: 280px;
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .goalRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .goalTools .dayActions {
+    gap: 4px;
+  }
+  .dailyGoal span {
+    max-width: 100%;
+    white-space: normal;
+  }
+}
+.sprintDays {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.sprintDays > div {
+  border-top: 2px solid var(--border);
+  padding-top: 8px;
+  font-size: 13px;
+}
+.sprintDays p {
+  font-size: 12px;
+}
+.sprintDays [aria-current] {
+  border-color: var(--iris);
+  color: var(--iris);
+}
+@media (max-width: 600px) {
+  .sprintDays {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .sprintDays > div {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+}

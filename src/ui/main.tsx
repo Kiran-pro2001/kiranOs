@@ -1,3 +1,4 @@
+import { Goals, DailyOutcome } from "./goals";
 import { freeBudget } from "../scheduling/recovery";
 import { RoutineForm, Routines } from "./routines";
 import {
@@ -276,7 +277,7 @@ function App() {
   const today = d
     ? forDay(s, d).sort(
         (x, y) =>
-          Number(!!x.done) - Number(!!y.done) || rank(x, y, now, d.mode),
+          Number(!!x.done) - Number(!!y.done) || rank(x, y, now, d.mode, s),
       )
     : [];
   const backlog = s.tasks
@@ -288,7 +289,7 @@ function App() {
         t.disposition !== "missed" &&
         !today.includes(t),
     )
-    .sort((x, y) => rank(x, y, now, d?.mode));
+    .sort((x, y) => rank(x, y, now, d?.mode, s));
   const ready = (t: Task) =>
     !t.done &&
     (!t.release || t.release <= now) &&
@@ -461,7 +462,7 @@ function App() {
           <header>
             <div>
               <div className="pageTitle">
-                <h1>{page}</h1>
+                <h1>{page === "Goals" ? "Goals and Sprints" : page}</h1>
                 <time>
                   {new Date((d?.wake ?? now) * 1000).toLocaleDateString(
                     "en-GB",
@@ -481,6 +482,12 @@ function App() {
                     <SunMedium />
                     {d.mode} mode
                   </button>
+                  <DailyOutcome
+                    s={s}
+                    now={now}
+                    task={next}
+                    open={() => navigate("Goals")}
+                  />
                   <span>
                     <BatteryMedium />
                     Energy {d.energy}/5
@@ -708,6 +715,15 @@ function App() {
               postpone={postpone}
             />
           )}
+          {page === "Goals" && (
+            <Goals
+              s={s}
+              now={now}
+              send={send}
+              error={error}
+              clear={() => fail("")}
+            />
+          )}
           {page === "Settings" && (
             <Settings
               s={s}
@@ -759,9 +775,11 @@ function App() {
         >
           {modal === "unexpected" && <Unexpected send={send} />}
           {modal === "routine" && routine && (
-            <RoutineForm r={routine} send={send} />
+            <RoutineForm s={s} r={routine} send={send} />
           )}
-          {modal === "output" && task && <OutputForm t={task} send={send} />}
+          {modal === "output" && task && (
+            <OutputForm s={s} t={task} send={send} />
+          )}
           {modal === "postpone" && task && (
             <Postpone
               t={task}
