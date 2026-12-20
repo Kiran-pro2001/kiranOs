@@ -86,3 +86,7 @@ Track outreach, replies, interviews, experiments, users, paying customers, reven
 ## Interface and scope
 
 The [seven sections](DESIGN_SYSTEM.md) support responsive laptop use, dark and light themes and a daily planning target of approximately 5–10 minutes. Detailed goal analytics and integrations can follow the core execution loop.
+
+## Phase 5 acceptance criteria
+
+R23–R24 include local day, week and month views, manual date and duration editing, equivalent drag operations, category, priority and status filters and a return to the logical current date. Forecasts distinguish template assumptions, confirmed execution, history and unknown availability. A proposed appointment exposes timing conflicts, buffers, displacement and goal pressure. Distributing a task requires explicit approval. R12–R13 protect previous plans, actuals, external identities and deadlines. R25–R28 require stable date attribution, evidence-based time estimates, visible uncertainty and protected recovery. [Calendar tests](TESTING_STRATEGY.md) exercise these behaviors.

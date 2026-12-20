@@ -1,3 +1,4 @@
+import { Outlook } from "./planning";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Plus, Target } from "lucide-react";
 import {
@@ -143,6 +144,7 @@ function Detail({
         <p>{g.description}</p>
       </div>
       <Result g={g} s={s} now={now} />
+      {!frozen(s, g.id) && <Outlook g={g} s={s} now={now} />}
       <div>
         <p>
           Baseline {g.baseline} · Weight {g.weight} · Alignment {g.alignment}/5

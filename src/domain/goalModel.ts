@@ -42,6 +42,7 @@ export const GoalFields = z
     method: z.enum(methods),
     indicator: z.enum(["Leading", "Outcome"]),
     unit: label.max(100),
+    minutesPerUnit: z.number().positive().nullable().optional(),
     definition: z.string().trim().max(300),
     target: z.number().positive(),
     baseline: z.number().nonnegative(),

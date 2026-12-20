@@ -16,6 +16,7 @@ import { date, clock } from "../domain/time";
 import { z } from "zod";
 const sources = ["routines", "tasks", "outputs", "sessions"] as const;
 const tables = [
+  "profiles",
   "goals",
   "reviews",
   "days",
@@ -55,6 +56,9 @@ CREATE UNIQUE INDEX occurrence ON tasks(json_extract(body,'$.routine'),json_extr
  `,
       )
       .join(""),
+  `CREATE TABLE profiles(id TEXT PRIMARY KEY,body TEXT NOT NULL CHECK(json_valid(body)));
+  CREATE INDEX execution_date ON tasks(json_extract(body,'$.scheduled'));
+  CREATE UNIQUE INDEX external_event ON tasks(json_extract(body,'$.external.provider'),json_extract(body,'$.external.calendar'),json_extract(body,'$.external.event')) WHERE json_extract(body,'$.external.event') IS NOT NULL;`,
 ];
 const checksum = (state: unknown) =>
   createHash("sha256")
@@ -69,12 +73,17 @@ const checksum = (state: unknown) =>
     )
     .digest("hex");
 export function pack(state: State) {
-  return { version: 3, created: clock(), state, checksum: checksum(state) };
+  return { version: 4, created: clock(), state, checksum: checksum(state) };
 }
 export function unpack(data: unknown) {
   const file = z
     .object({
-      version: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+      version: z.union([
+        z.literal(1),
+        z.literal(2),
+        z.literal(3),
+        z.literal(4),
+      ]),
       state: z.unknown(),
       checksum: z.string(),
     })
@@ -143,6 +152,9 @@ export function openStore(dir: string) {
       validateGoals(state);
       State.parse(state);
       persist(state);
+    }
+    if (version > 0 && version < migrations.length) {
+      State.parse(read().state);
       if (
         (db.pragma("foreign_key_check") as unknown[]).length ||
         db.pragma("integrity_check", { simple: true }) !== "ok"

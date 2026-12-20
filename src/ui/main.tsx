@@ -1,3 +1,5 @@
+import { Calendar } from "./calendar";
+import type { Seed } from "./forms";
 import { Goals, DailyOutcome } from "./goals";
 import { freeBudget } from "../scheduling/recovery";
 import { RoutineForm, Routines } from "./routines";
@@ -187,6 +189,7 @@ function App() {
   const [dark, theme] = useState(localStorage.theme === "dark");
   const [modal, show] = useState("");
   const [routine, setRoutine] = useState<Template | Routine>();
+  const [seed, prefill] = useState<Seed>();
   const [task, select] = useState<Task>();
   const [session, correct] = useState<Session>();
   const [preview, setPreview] = useState<
@@ -233,6 +236,7 @@ function App() {
   const blocks = d && s ? commitments(s, d, now) : [];
   const soon = blocks.filter(
     (b) =>
+      !b.buffer &&
       b.task !== (s && active(s)?.task) &&
       b.start > now &&
       b.start - now <=
@@ -341,13 +345,21 @@ function App() {
             ? "Plan approved"
             : "Saved locally",
       );
+    if (
+      ok &&
+      cmd.type === "task" &&
+      seed?.title &&
+      capture.current?.value === seed.title
+    )
+      capture.current.value = "";
     if (ok && cmd.type === "start") setExpanded("");
     if (ok && cmd.type === "unexpected")
       tell("Recorded · choose Replan to review changes");
     if (ok && cmd.type === "output") tell("Output recorded");
     return ok;
   };
-  const edit = (t?: Task) => {
+  const edit = (t?: Task, initial?: Seed) => {
+    prefill(initial);
     select(t);
     show("task");
   };
@@ -402,6 +414,14 @@ function App() {
         maxLength={300}
         required
       />
+      <button
+        type="button"
+        aria-label="Schedule quick capture"
+        title="Schedule quick capture"
+        onClick={() => edit(undefined, { title: capture.current?.value ?? "" })}
+      >
+        <SlidersHorizontal />
+      </button>
       <kbd>/</kbd>
       <button title="Save to inbox" aria-label="Save to inbox">
         <ArrowRight />
@@ -464,6 +484,7 @@ function App() {
               <div className="pageTitle">
                 <h1>{page === "Goals" ? "Goals and Sprints" : page}</h1>
                 <time>
+                  {page === "Calendar" && "Execution date · "}
                   {new Date((d?.wake ?? now) * 1000).toLocaleDateString(
                     "en-GB",
                     {
@@ -651,6 +672,17 @@ function App() {
               </section>
             </>
           )}
+          {page === "Calendar" && (
+            <Calendar
+              s={s}
+              now={now}
+              send={send}
+              error={error}
+              clear={() => fail("")}
+              edit={edit}
+              postpone={postpone}
+            />
+          )}
           {page === "History" && (
             <>
               <Tabs
@@ -782,6 +814,7 @@ function App() {
           )}
           {modal === "postpone" && task && (
             <Postpone
+              s={s}
               t={task}
               send={send}
               revise={
@@ -796,7 +829,13 @@ function App() {
           )}
           {modal === "day" && <DayForm s={s} day={d} send={send} />}
           {modal === "task" && (
-            <TaskForm s={s} task={task} inbox={page === "Inbox"} send={send} />
+            <TaskForm
+              seed={seed}
+              s={s}
+              task={task}
+              inbox={page === "Inbox"}
+              send={send}
+            />
           )}
           {modal === "correct" && session && (
             <form

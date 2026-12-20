@@ -1,3 +1,10 @@
+import {
+  Profile,
+  ProfileFields,
+  calendarFields,
+  placement,
+  change,
+} from "./calendarModel";
 import { Goal, Review, goalCommands } from "./goalModel";
 import { z } from "zod";
 import { date } from "./time";
@@ -110,9 +117,10 @@ const Output = OutputInput.extend({
   goals: z.array(text),
   followupId: key.optional(),
 });
-const Fields = z
+export const Fields = z
   .object({
     ...preferences,
+    ...calendarFields,
     title: text,
     min: minutes,
     pref: minutes,
@@ -131,9 +139,32 @@ const Fields = z
   .refine(
     (t) => !t.fixed || t.scheduled,
     "Choose the execution date for a fixed task",
+  )
+  .refine(
+    (t) => !t.slot || (!t.fixed && !!t.scheduled),
+    "Choose either a flexible slot or fixed appointment",
+  )
+  .refine(
+    (t) => !t.earliest || !t.scheduled || t.scheduled >= t.earliest,
+    "Execution precedes earliest date",
+  )
+  .refine(
+    (t) => !t.earliest || !t.preferredDate || t.preferredDate >= t.earliest,
+    "Preference precedes earliest date",
+  )
+  .refine(
+    (t) => !t.external || !!t.fixed,
+    "External appointments require a fixed time",
+  )
+  .refine(
+    (t) => !(t.preparation || t.travel) || !!t.fixed,
+    "Travel and preparation require a fixed start",
   );
 export type Fields = z.infer<typeof Fields>;
 const Task = Fields.safeExtend({
+  calendarHistory: z.array(change).optional(),
+  supersedes: z.uuid().optional(),
+  series: z.uuid().optional(),
   description: z.string().optional(),
   routine: key.optional(),
   version: z.int().optional(),
@@ -185,6 +216,7 @@ const Settings = z.object({
   target: z.number().positive().max(24).nullable(),
 });
 const Block = z.object({
+  buffer: z.boolean().optional(),
   task: key,
   title: text,
   start: instant,
@@ -203,6 +235,7 @@ const Plan = z.object({
   reserve: z.int().nonnegative(),
 });
 export const State = z.object({
+  profiles: z.array(Profile).default([]),
   goals: z.array(Goal).default([]),
   reviews: z.array(Review).default([]),
   routines: z.array(Routine).default([]),
@@ -215,6 +248,7 @@ export const State = z.object({
 });
 export type State = z.infer<typeof State>;
 export const empty = (): State => ({
+  profiles: [],
   goals: [],
   reviews: [],
   routines: [],
@@ -239,6 +273,11 @@ export const latest = (s: State, d: Day) =>
   s.plans.findLast((p) => p.day === d.id);
 export const Command = z.discriminatedUnion("type", [
   ...goalCommands,
+  z.object({
+    type: z.literal("profile"),
+    id: key.optional(),
+    value: ProfileFields,
+  }),
   z.object({ type: z.literal("routine"), id: key.optional(), value: Template }),
   z.object({
     type: z.literal("toggle"),
@@ -250,6 +289,7 @@ export const Command = z.discriminatedUnion("type", [
     id: key,
     to: instant.nullable(),
     future: z.boolean(),
+    executionDate: z.iso.date().optional(),
   }),
   z.object({
     type: z.literal("output"),
@@ -271,6 +311,7 @@ export const Command = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("task"),
     value: Fields,
+    distribution: z.array(placement).min(1).max(90).optional(),
     id: key.optional(),
     steps: z.array(text).optional(),
   }),

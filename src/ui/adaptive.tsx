@@ -1,8 +1,10 @@
+import { Choices } from "./planning";
 import { ancestry, relevance } from "../domain/goals";
 import { Input, Chart, Progress } from "./components";
 import { useState } from "react";
 import {
   active,
+  current,
   latest,
   type State,
   type Day,
@@ -275,15 +277,20 @@ export function Outputs({ s, t }: { s: State; t: Task }) {
   );
 }
 export function Postpone({
+  s,
   t,
   send,
   revise,
 }: {
   t: Task;
   send: Send;
+  s: State;
   revise?: () => void;
 }) {
   const [choice, set] = useState("Later today");
+  const [lookup, show] = useState(false);
+  const [when, setWhen] = useState("");
+  const [executionDate, setExecution] = useState<string>();
   return (
     <form
       className="stack"
@@ -298,6 +305,7 @@ export function Postpone({
           id: t.id,
           to,
           future: choice === "Future day",
+          executionDate,
         });
       }}
     >
@@ -306,7 +314,15 @@ export function Postpone({
       </h3>
       <label>
         Decision
-        <select value={choice} onChange={(e) => set(e.target.value)}>
+        <select
+          value={choice}
+          onChange={(e) => {
+            set(e.target.value);
+            show(false);
+            setWhen("");
+            setExecution(undefined);
+          }}
+        >
           {["Later today", "Future day", "Skip"].map((x) => (
             <option key={x}>{x}</option>
           ))}
@@ -315,8 +331,43 @@ export function Postpone({
       {choice !== "Skip" && (
         <label>
           {t.fixed ? "New fixed start" : "Available from"} · IST
-          <input required type="datetime-local" name="to" />
+          <input
+            required
+            type="datetime-local"
+            name="to"
+            value={when}
+            onChange={(e) => {
+              setWhen(e.target.value);
+              setExecution(undefined);
+            }}
+          />
         </label>
+      )}
+      {choice === "Future day" && (
+        <>
+          <button type="button" className="bordered" onClick={() => show(true)}>
+            Find future times
+          </button>
+          {lookup && (
+            <Choices
+              s={s}
+              now={clock()}
+              value={{
+                ...t,
+                scheduled: date((current(s)?.wake ?? clock()) + 86400),
+                min: t.pref,
+              }}
+              id={t.id}
+              choose={(parts) => {
+                setWhen(local(parts[0].start));
+                setExecution(parts[0].day);
+                show(false);
+              }}
+              cancel={() => show(false)}
+              canDivide={false}
+            />
+          )}
+        </>
       )}
       <p>
         Only this occurrence changes. A deadline stays unchanged. Replan to
@@ -441,7 +492,7 @@ export function Suggestions({
               send({
                 type: "task",
                 id: t.id,
-                value: { ...t, scheduled: date(d.wake) },
+                value: { ...t, scheduled: date(d.wake), slot: null },
               })
             }
           >

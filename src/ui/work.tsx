@@ -96,7 +96,7 @@ export function TaskRow({
   const allocation =
     day && today
       ? latest(s, day)
-          ?.blocks.filter((b) => b.task === t.id)
+          ?.blocks.filter((b) => b.task === t.id && !b.buffer)
           .reduce((n, b) => n + (b.end - b.start) / 60, 0)
       : 0;
   const actual = sessions.reduce((n, v) => n + elapsed(v, now), 0);
@@ -198,7 +198,9 @@ export function Focus({
   correct: (a: Session) => void;
 }) {
   const a = active(s);
-  const planned = commitments(s, d, now).find((b) => b.task === t?.id);
+  const planned = commitments(s, d, now).find(
+    (b) => b.task === t?.id && !b.buffer,
+  );
   const seconds = a
     ? a.allocation * 60
     : planned

@@ -2,7 +2,7 @@
 
 A local-first personal execution system for Kiran Kumar. Start with the time and energy available after waking, approve a realistic plan, then compare what happened with what moved the mission forward.
 
-**Status** — Phase 4 includes Today, Inbox, Routines, Goals and Sprints, History and Settings. The product documents also describe future functionality.
+**Status** — Phase 5 includes Today, Calendar, Inbox, Routines, Goals and Sprints, History and Settings. The product documents also describe future functionality.
 
 ## Run on Ubuntu
 
@@ -62,15 +62,28 @@ Browser testing needs Google Chrome installed and port 4318 free. Domain, SQLite
 5. **Review sprint** records a snapshot at closure. Choose a decision for every objective. Carry forward creates a new target for the remaining amount. Revise takes a new amount. Neither moves tasks or routine occurrences. Review the next sprint and link relevant work explicitly. Close after finishing work for the cycle. Late edits affect live records and leave the snapshot intact.
 6. In Quarterly, **Product template** creates a draft cycle with 12 stages and 12 indicators. Adjust or repeat a stage, edit its dates to overlap, or mark it Skipped. Define units, sample windows and targets before activation. Select the product and **Review goal** to record a decision and evidence. An experiment can fail without ending the product.
 
-## Upgrade to schema 3
+## Calendar and forward planning
 
-Stop the previous server, build and restart using the commands above. Reload existing tabs. For versions 1 and 2, startup first creates an integrity-checked private SQLite copy named `before-migration-v<version>-<id>.sqlite` beside the database. The transaction upgrades earlier tables, resolves text labels into inactive goal records and checks foreign keys and database integrity. Inspect **Goals → Unassigned** before activating converted labels. Settings accepts JSON exports from versions 1, 2 and 3. Read the [migration and recovery notes](docs/DATABASE_SCHEMA.md) before using a SQLite safety copy.
+1. Open **Calendar → Templates**. Set an estimated wake time, bedtime, energy, recovery and mode. Select default weekdays or enter specific dates. Dates override weekdays. For a weekend with a different mode, use a separate template. A blank assignment leaves a template inactive. Add holds for expected commitments, excluding anything already entered as an appointment or enabled routine.
+2. Browse **Day**, **Week** or **Month**. Use the arrows, date picker, **Go to today** or a day heading. Unknown dates need an estimate before KiranOS can suggest a slot. Estimated dates use templates and projected routines. Confirmed dates use the open execution day. Opening Today replaces the template assumptions, including holds. Use a fixed task for an actual appointment that must persist.
+3. Select **+** on a date, **Add activity**, or the sliders beside Quick capture in Today or Inbox. Set a name and duration bounds. The execution date, earliest date, preferred date and deadline are independent. Leave execution blank for Inbox. Use **Fixed start** for an appointment and enter preparation and travel minutes before it. **Flexible start** reserves an editable slot. Open **Scheduling and outcomes** for energy, prerequisites, category, expected result and splitting.
+4. Check the impact preview. **Find suitable times** looks up to 90 dates ahead, starting from the latest of the execution day, earliest date and selected date. Choose a result and **Approve schedule**, edit its fields or reject it. Changing fields makes it a manual edit. Unknown dates and conflicts require explicit confirmation for timed manual entries. No other activity is moved. To recover work, open **Needs a date**. In a routine’s **Postpone** form use **Future day → Find future times**.
+5. To distribute a larger unstarted flexible task, enable splitting. When the proposal shows multiple linked blocks, review the dates and approve them together. Each becomes a separately completable task. Finish the preceding block before starting the next. The final block retains the original ID, checklist and output target. Goal links and the deadline apply to every block.
+6. Drag a one-off activity to another date in Week or Month. Drag the grip vertically in Day or Week to resize in five-minute increments within its bounds. Both actions open an editable preview. Keyboard and touch users can open the title and edit the date, start and preferred minutes directly. Explicitly confirm changes to a fixed appointment. **Replan** on Today remains the control for a full schedule revision.
+7. Use **Goal outlook → Capacity before deadline** to inspect an individual goal. Set estimated minutes per unit in the goal editor for a configured conversion. Otherwise matching recorded quantities and closed sessions can provide a historical average. Unknown capacity and missing conversion rates stay visible. Each goal is considered individually.
+8. Open a historical Day to inspect actual timestamps, early finishes, overtime, unaccounted minutes, original and revised plans and previous calendar entries. Filters narrow activities. Workload and capacity totals continue to account for the whole day.
+
+[Weekly calendar](docs/screenshots/Calendar-Week-dark-1366.png) · [Daily calendar](docs/screenshots/Calendar-Day-light-1366.png) · [Mobile calendar](docs/screenshots/Calendar-Day-dark-390.png)
+
+## Upgrade to schema 4
+
+Stop the previous server, build and restart using the commands above. Reload existing tabs. For versions 1–3, startup creates an integrity-checked private SQLite copy named `before-migration-v<version>-<id>.sqlite` beside the database. Version 4 adds capacity templates and indexes for execution dates and external identities. It creates no sample assignments. Earlier versions also receive the [goal migration](docs/DATABASE_SCHEMA.md). Settings supports JSON exports from versions 1–4. Keep the SQLite copy private and separate from the JSON restore workflow.
 
 ## Current limits
 
 One execution day per wake date. Recurrence uses Asia/Kolkata and skips nonexistent monthly or annual dates. A custom recurrence is an interval of days. Templates use exact mode names and special categories such as Entrepreneurship, Employment and Break. Mode changes preserve already generated activities. Shortening stays within configured bounds. Splits require at least ten minutes per fragment and are used for fragmented gaps. The deterministic search can miss feasible layouts.
 
-Sprint dates use the configurable Settings anchor. Changing it changes the calendar grid for future planning. Existing objectives keep their saved dates and remain reachable through Other periods. Only the open day has known capacity. Aggregate goals follow the current hierarchy, while saved reviews preserve historical results. Counts and time are additive. Rates, cohorts and non-additive KPIs require manual assessment. Each new output form represents a separate observation. Calendar planning, advanced analytics, sync, mobile packaging and system blocking remain deferred. Browser reminders require an awake page and permission for system delivery. Use one tab and refresh on a stale-write rejection.
+Sprint dates use the configurable Settings anchor. Changing it changes the calendar grid for future planning. Existing objectives keep their saved dates and remain reachable through Other periods. Only an open execution day confirms capacity. Estimates are conditional on template assumptions. The conservative search checks boundary slots, uses one proposed split block per day and can miss other feasible arrangements. Goal outlook examines up to 90 dates. Aggregate goals follow the current hierarchy, while saved reviews preserve historical results. Counts and time are additive. Rates, cohorts and non-additive KPIs require manual assessment. Each new output form represents a separate observation. Advanced analytics, sync, mobile packaging and system blocking remain deferred. Browser reminders require an awake page and permission for system delivery. Use one tab and refresh on a stale-write rejection.
 
 ## Reading guide
 

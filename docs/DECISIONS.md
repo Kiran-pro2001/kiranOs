@@ -60,3 +60,11 @@ When resolved, add the date, answer, rationale and affected requirement and test
 **Implementation choices** — Each goal has one optional parent and can span overlapping reporting periods. Weekly, monthly, quarterly and annual dates default to calendar periods. A new quota period is an explicit draft. The sprint uses exactly three dates. The highest applicable goal score influences eligible work once. Manual measurements handle non-additive indicators such as conversion and current customer counts. Carrying a weighted objective or resizing a checklist without matching items creates a manual successor, avoiding invented milestones. See [storage](DATABASE_SCHEMA.md) and [ranking](SCHEDULING_ENGINE.md).
 
 **Still open** — Q4 and Q8 include personal score weights, cohort definitions, currency conventions, review thresholds and whether repeated quotas should generate new drafts automatically. Linear pace and draft target values are editable planning aids or implementation rules, never personal commitments.
+
+## Phase 5 · Calendar and forward planning
+
+**Confirmed** — R01, R09–R13, R20–R26, R28 and R32 extend to local Day, Week and Month views, estimated availability, protected appointments, explicit booking approval and goal feasibility. Actual execution replaces estimates. External calendar access remains deferred.
+
+**Implementation choices** — Estimates are opt-in. A specific date wins over a weekday. Templates may remain unassigned. Holds are estimates and enabled routines follow mode rules. Recovery is protected at the end of an estimated window. A single split proposal covers up to 90 dates with at most one new block per date and a ten-minute minimum per fragment. Task parts use dependencies so progress can be reviewed without synthetic sessions. The last part retains the original task identity. Existing plans and historical actuals remain separate. See [forecast rules](SCHEDULING_ENGINE.md) and [migration](DATABASE_SCHEMA.md).
+
+**Open** — Personal wake windows, date assignments, travel and preparation allowances, output rates and whether to extend the 90-date horizon remain configurable or undecided. No real-world commitments are seeded.

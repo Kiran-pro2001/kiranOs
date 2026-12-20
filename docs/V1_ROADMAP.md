@@ -21,4 +21,4 @@ Include minimal calendar, routine, configuration and review surfaces needed by t
 
 ## Later work
 
-The Phase 4 implementation delivers the goal hierarchy, period quotas and entrepreneurship cycle reviews. Next, expand calendar capacity planning, longitudinal analytics and evidence management. Evaluate desktop distribution, optional Supabase sync, Google Calendar, Android and platform-permitted blocking independently. Preserve local execution when integrations are unavailable.
+The Phase 4 implementation delivers the goal hierarchy, period quotas and entrepreneurship cycle reviews. Phase 5 adds local calendar views, capacity projections, booking review, conflict warnings and forward distribution. Next, extend longitudinal analytics, forecast calibration and evidence management. Evaluate desktop distribution, optional Supabase sync, Google Calendar, Android and platform-permitted blocking independently. Preserve local execution when integrations are unavailable.

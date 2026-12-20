@@ -12,6 +12,9 @@ import { capacity, commitments, eligible, rank, byStart } from "./plan";
 export function advance(s: State, d: Day, now: number) {
   const plan = latest(s, d);
   if (!plan) return;
+  // Calendar edits supersede individual blocks. Wait for explicit Replan
+  // before deriving an automatic revision from a stale daily plan.
+  if (s.tasks.some((t) => t.supersedes === plan.id)) return;
   const c = capacity(s, d, now);
   const pending = commitments(s, d, now);
   if (c.conflicts.length || freeBudget(s, d, now) < 0) return;

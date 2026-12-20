@@ -157,6 +157,7 @@ export function GoalEditor({
                     ? "milestones"
                     : v("unit"),
           definition: v("definition"),
+          minutesPerUnit: v("minutesPerUnit") ? +v("minutesPerUnit") : null,
           baseline: +v("baseline"),
           value: method === "Binary" ? Number(form.has("done")) : +v("value"),
           notes: v("notes"),
@@ -304,6 +305,18 @@ export function GoalEditor({
         Completion definition · optional
         <Input name="definition" defaultValue={initial.definition} />
       </label>
+      {method !== "Time" && (
+        <label>
+          Estimated minutes per unit · optional
+          <Input
+            type="number"
+            step="any"
+            min="0.001"
+            name="minutesPerUnit"
+            defaultValue={initial.minutesPerUnit ?? ""}
+          />
+        </label>
+      )}
       <fieldset className="stack">
         <legend>Milestones</legend>
         {steps.map((step, i) => (

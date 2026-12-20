@@ -48,7 +48,7 @@ export function generate(s: State) {
       (r.modes.length && !r.modes.includes(d.mode))
     )
       continue;
-    const override = r.overrides.find((o) => o.mode === d.mode);
+
     const dates = [wake];
     if (r.time)
       for (let at = parse(wake + "T00:00") + 86400; at < d.bed; at += 86400)
@@ -62,35 +62,7 @@ export function generate(s: State) {
         s.tasks.some((t) => t.routine === r.id && t.original === day)
       )
         continue;
-      const task: Task = {
-        id: crypto.randomUUID(),
-        routine: r.id,
-        version: r.version,
-        original: day,
-        scheduled: wake,
-        fixed,
-        done: null,
-        deadline: null,
-        archived: false,
-        title: r.title,
-        description: r.description,
-        goal: r.goal,
-        goalIds: r.goalIds,
-        category: r.category,
-        priority: r.priority,
-        essential: r.essential || r.category === "Break",
-        min: override?.min ?? r.min,
-        pref: override?.pref ?? r.pref,
-        max: override?.max ?? r.max,
-        energy: r.energy,
-        alignment: r.alignment,
-        split: r.split,
-        reminder: r.reminder,
-        unit: r.unit,
-        target: r.target,
-        outcome: r.outcome,
-        steps: r.steps.map((label) => ({ label, done: false })),
-      };
+      const task = occurrence(r, day, wake, fixed, d.mode, crypto.randomUUID());
       s.tasks.push(task);
     }
   }
@@ -188,4 +160,44 @@ export function starters(day: string) {
       target: 1,
     }),
   ];
+}
+
+export function occurrence(
+  r: Routine,
+  day: string,
+  wake: string,
+  fixed: number | null,
+  mode: string,
+  id: string,
+): Task {
+  const override = r.overrides.find((o) => o.mode === mode);
+  return {
+    id,
+    routine: r.id,
+    version: r.version,
+    original: day,
+    scheduled: wake,
+    fixed,
+    done: null,
+    deadline: null,
+    archived: false,
+    title: r.title,
+    description: r.description,
+    goal: r.goal,
+    goalIds: r.goalIds,
+    category: r.category,
+    priority: r.priority,
+    essential: r.essential || r.category === "Break",
+    min: override?.min ?? r.min,
+    pref: override?.pref ?? r.pref,
+    max: override?.max ?? r.max,
+    energy: r.energy,
+    alignment: r.alignment,
+    split: r.split,
+    reminder: r.reminder,
+    unit: r.unit,
+    target: r.target,
+    outcome: r.outcome,
+    steps: r.steps.map((label) => ({ label, done: false })),
+  };
 }

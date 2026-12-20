@@ -424,7 +424,10 @@ test("populated v2 migration preserves IDs, original labels, plans and running s
   store.save(9, pack(state), after, true);
   store.close();
   const check = new Database(file, { readonly: true });
-  assert.equal(check.pragma("user_version", { simple: true }), 3);
+  assert.equal(
+    check.pragma("user_version", { simple: true }),
+    migrations.length,
+  );
   assert.deepEqual(check.pragma("foreign_key_check"), []);
   for (const table of ["tasks", "outputs", "sessions"])
     assert.equal(

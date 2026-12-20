@@ -1,3 +1,4 @@
+import { date } from "../domain/time";
 import { relevance, goalNames } from "../domain/goals";
 import {
   active,
@@ -36,6 +37,7 @@ export function rank(a: Task, b: Task, now = 0, mode = "", s?: State) {
 }
 export function eligible(s: State, d: Day, t: Task, at: number) {
   return (
+    (!t.earliest || date(d.wake) >= t.earliest) &&
     (t.energy ?? 1) <= d.energy &&
     (!t.release || t.release <= at) &&
     (!t.dependencies ||
@@ -44,25 +46,46 @@ export function eligible(s: State, d: Day, t: Task, at: number) {
 }
 export function pendingBlocks(s: State, d: Day) {
   const plan = latest(s, d);
-  return (plan?.blocks ?? []).filter((b) => {
-    const task = s.tasks.find((t) => t.id === b.task);
-    return (
-      task &&
-      !task.done &&
-      !task.archived &&
-      !task.fixed &&
-      !b.locked &&
-      (!task.release || task.release <= b.start) &&
-      !s.sessions.some(
-        (v) =>
-          v.day === d.id &&
-          v.task === b.task &&
-          v.end &&
-          v.blockStart === b.start &&
-          v.start >= plan!.approved,
-      )
-    );
-  });
+  const slots: Block[] = forDay(s, d)
+    .filter(
+      (t) =>
+        t.slot &&
+        !t.done &&
+        (!plan || t.supersedes === plan.id) &&
+        !s.sessions.some(
+          (v) => v.task === t.id && v.blockStart === t.slot && v.end,
+        ),
+    )
+    .map((t) => ({
+      task: t.id,
+      title: t.title,
+      start: t.slot!,
+      end: t.slot! + t.pref * 60,
+      locked: false,
+    }));
+  return slots.concat(
+    (plan?.blocks ?? []).filter((b) => {
+      const task = s.tasks.find((t) => t.id === b.task);
+      return (
+        task &&
+        task.scheduled === date(d.wake) &&
+        task.supersedes !== plan?.id &&
+        !task.done &&
+        !task.archived &&
+        !task.fixed &&
+        !b.locked &&
+        (!task.release || task.release <= b.start) &&
+        !s.sessions.some(
+          (v) =>
+            v.day === d.id &&
+            v.task === b.task &&
+            v.end &&
+            v.blockStart === b.start &&
+            v.start >= plan!.approved,
+        )
+      );
+    }),
+  );
 }
 export const byStart = (a: Block, b: Block) =>
   a.start - b.start || a.task.localeCompare(b.task);
@@ -90,6 +113,18 @@ export function capacity(s: State, d: Day, now: number) {
       locked: true,
     }))
     .sort(byStart);
+  for (const task of pending) {
+    const lead = (task.travel ?? 0) + (task.preparation ?? 0);
+    if (task.fixed && lead)
+      locked.push({
+        task: task.id,
+        title: ("Travel and prep · " + task.title).slice(0, 300),
+        start: task.fixed - lead * 60,
+        end: task.fixed,
+        locked: true,
+        buffer: true,
+      });
+  }
   locked.push(...pins);
   locked.sort(byStart);
   let cursor = start,

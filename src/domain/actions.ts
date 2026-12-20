@@ -1,3 +1,5 @@
+import { forecast, suitable } from "../scheduling/calendar";
+import { latest } from "./model";
 import {
   changeGoals,
   checkLinks,
@@ -40,6 +42,28 @@ function execute(
   >,
   now: number,
 ) {
+  if (cmd.type === "profile") {
+    const old = s.profiles.find((p) => p.id === cmd.id);
+    if (cmd.id) requireThat(old, "Unknown capacity template");
+    const value = cmd.value;
+    for (const p of s.profiles) {
+      if (p === old) continue;
+      requireThat(
+        p.name.toLowerCase() !== value.name.toLowerCase(),
+        "Choose a distinct template name",
+      );
+      requireThat(
+        !p.weekdays.some((day) => value.weekdays.includes(day)) &&
+          !p.dates.some((day) => value.dates.includes(day)),
+        "Date or weekday already assigned to " +
+          p.name +
+          ". Unassign it there first.",
+      );
+    }
+    if (old) Object.assign(old, value);
+    else s.profiles.push({ ...value, id: crypto.randomUUID() });
+    return;
+  }
   if (cmd.type === "task" || cmd.type === "routine") {
     cmd.value.goalIds ??= resolveNames(s, cmd.value.goal.split(","), now);
     checkLinks(s, cmd.value.goalIds);
@@ -321,7 +345,15 @@ function execute(
         "Choose a future execution date",
       );
     else requireThat(d && cmd.to < d.bed, "Choose a time before bedtime");
-    const target = cmd.future ? date(cmd.to) : date(d!.wake);
+    const target = cmd.future
+      ? (cmd.executionDate ?? date(cmd.to))
+      : date(d!.wake);
+    if (cmd.future)
+      requireThat(
+        target > date(d?.wake ?? now) &&
+          (date(cmd.to) === target || date(cmd.to - 86400) === target),
+        "Check the future execution date",
+      );
     requireThat(
       !s.tasks.some(
         (x) =>
@@ -333,6 +365,14 @@ function execute(
       ),
       "Resolve the other occurrence on this date first",
     );
+    (t.calendarHistory ??= []).push({
+      at: now,
+      scheduled: t.scheduled,
+      fixed: t.fixed,
+      slot: t.slot ?? null,
+      pref: t.pref,
+      title: t.title,
+    });
     disposition(t, now, "rescheduled", cmd.to);
     t.disposition = "rescheduled";
     t.scheduled = target;
@@ -341,6 +381,96 @@ function execute(
     return;
   }
   if (cmd.type === "task") {
+    const v = cmd.value;
+    if (t?.external)
+      requireThat(
+        v.fixed &&
+          JSON.stringify(v.external ?? t.external) ===
+            JSON.stringify(t.external),
+        "Keep the external appointment identity and fixed start",
+      );
+    if (v.external)
+      requireThat(
+        !s.tasks.some(
+          (x) =>
+            x.id !== cmd.id &&
+            x.external &&
+            x.external.provider === v.external!.provider &&
+            x.external.event === v.external!.event &&
+            x.external.calendar === v.external!.calendar,
+        ),
+        "Duplicate external event",
+      );
+    if (v.slot)
+      requireThat(
+        date(v.slot) === v.scheduled || date(v.slot - 86400) === v.scheduled,
+        "Slot must match the execution date or following morning",
+      );
+    if (cmd.distribution) {
+      const parts = cmd.distribution;
+      requireThat(
+        !t?.routine &&
+          !t?.done &&
+          !t?.archived &&
+          (parts.length === 1 ||
+            (!t?.fixed && !s.sessions.some((x) => x.task === cmd.id))),
+        "Choose unstarted flexible work",
+      );
+      requireThat(
+        parts.every(
+          (p, i) =>
+            (!i || p.day > parts[i - 1].day) &&
+            suitable(s, v, forecast(s, p.day, now, cmd.id), p, now),
+        ),
+        "Availability changed. Find times again.",
+      );
+      if (parts.length > 1) {
+        requireThat(
+          v.split &&
+            !v.fixed &&
+            !v.external &&
+            parts.every((p) => p.minutes >= 10) &&
+            parts.reduce((n, p) => n + p.minutes, 0) === v.pref,
+          "Invalid distribution",
+        );
+        const series = id();
+        let prior: string | undefined;
+        for (const [i, p] of parts.entries()) {
+          const last = i === parts.length - 1;
+          const value = {
+            ...v,
+            title: v.title.slice(0, 276) + " · " + (i + 1) + "/" + parts.length,
+            scheduled: p.day,
+            slot: p.start,
+            min: Math.min(v.min, p.minutes),
+            pref: p.minutes,
+            dependencies: prior ? [prior] : v.dependencies,
+            target: last ? v.target : undefined,
+          };
+          execute(
+            s,
+            {
+              type: "task",
+              value,
+              id: last ? cmd.id : undefined,
+              steps: last ? cmd.steps : [],
+            },
+            now,
+          );
+          const saved = last && t ? t : s.tasks.at(-1)!;
+          saved.series = series;
+          prior = saved.id;
+        }
+        return;
+      }
+      const p = parts[0];
+      requireThat(
+        v.scheduled === p.day &&
+          (v.slot ?? v.fixed) === p.start &&
+          v.pref === p.minutes,
+        "Check proposed time",
+      );
+    }
     requireThat(
       !cmd.value.dependencies?.includes(cmd.id ?? ""),
       "A task cannot depend on itself",
@@ -372,6 +502,28 @@ function execute(
           !s.sessions.some((v) => v.task === t.id && !v.end),
         "Stop the timer before rescheduling",
       );
+      if (
+        t.scheduled !== v.scheduled ||
+        t.fixed !== v.fixed ||
+        (t.slot ?? null) !== (v.slot ?? null) ||
+        t.pref !== v.pref
+      ) {
+        requireThat(
+          a?.task !== t.id,
+          "Stop the timer before changing this block",
+        );
+        (t.calendarHistory ??= []).push({
+          at: now,
+          scheduled: t.scheduled,
+          fixed: t.fixed,
+          slot: t.slot ?? null,
+          pref: t.pref,
+          title: t.title,
+        });
+        t.supersedes =
+          d && v.scheduled === date(d.wake) ? latest(s, d)?.id : undefined;
+        t.slot = v.slot ?? null;
+      }
       if (!cmd.value.target) delete t.target;
       Object.assign(t, cmd.value, { edited: true });
       t.steps.push(...steps);
@@ -383,6 +535,8 @@ function execute(
         done: null,
         archived: false,
       };
+      if (task.slot && d && task.scheduled === date(d.wake) && latest(s, d))
+        task.supersedes = latest(s, d)!.id;
       s.tasks.push(task);
     }
     return;
@@ -417,7 +571,9 @@ function execute(
       !t.release || t.release <= now,
       "This occurrence is postponed until later",
     );
-    const block = commitments(s, d, now).find((b) => b.task === t.id);
+    const block = commitments(s, d, now).find(
+      (b) => b.task === t.id && !b.buffer,
+    );
     const allocation = block ? (block.end - block.start) / 60 : t.pref;
     s.sessions.push({
       task: t.id,

@@ -1,0 +1,299 @@
+.calendar {
+  font-variant-numeric: tabular-nums;
+}
+.calendar > .heading input,
+.calHeading select {
+  margin: 0;
+  width: auto;
+  max-width: 100%;
+  font-size: 13px;
+}
+.calSwitch {
+  display: flex;
+  background: var(--raised);
+  border-radius: var(--radius-field);
+  padding: 4px;
+  gap: 4px;
+}
+.calSwitch button {
+  font-size: 13px;
+  min-height: 32px;
+  padding: 0 12px;
+  color: var(--muted);
+}
+.calSwitch [aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--iris);
+}
+.calBoard {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  padding-bottom: 12px;
+}
+.calHeading,
+.calDate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.calHeading {
+  padding: 20px 20px 16px;
+}
+.calHeading select {
+  max-width: 180px;
+  min-height: 36px;
+}
+.calTotals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 8px 0 20px;
+}
+.calTotals > div {
+  padding: 0 20px;
+}
+.calTotals > div + div {
+  border-left: 1px solid var(--border);
+}
+.calTotals strong {
+  display: block;
+  font-size: clamp(18px, 1.6vw, 26px);
+  letter-spacing: -0.035em;
+  font-weight: 500;
+  margin-top: 4px;
+}
+.calNote {
+  padding: 8px 20px;
+  background: var(--canvas);
+  border-top: 1px solid var(--border);
+}
+.calGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.calGrid.one {
+  grid-template-columns: 1fr;
+}
+.calGrid > section,
+.padDay {
+  min-width: 0;
+  border-top: 1px solid var(--border);
+  padding: 12px 8px;
+}
+.calGrid > section:not(:nth-child(7n + 1)),
+.padDay + .padDay {
+  border-left: 1px solid var(--border);
+}
+.calGrid.week > section {
+  min-height: 272px;
+}
+.calDate {
+  gap: 2px;
+}
+.calDate button {
+  padding: 0 4px;
+  font-size: 13px;
+}
+.calDate button:last-child {
+  min-width: 24px;
+  color: var(--muted);
+}
+.calDate button:last-child:hover {
+  background: var(--raised);
+  color: var(--iris);
+}
+.calDate [aria-current="date"] {
+  background: var(--iris);
+  color: var(--on-iris);
+  padding-inline: 6px;
+}
+.calCapacity {
+  padding: 8px 4px;
+  min-height: 64px;
+}
+.calCapacity p,
+.calCapacity strong,
+.calActivity span,
+.dueLine {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.calCapacity progress {
+  display: block;
+  height: 4px;
+  margin: 8px 0;
+  width: 100%;
+}
+.calDay {
+  overflow-wrap: anywhere;
+}
+.calDay:has([aria-current="date"]) {
+  background: var(--wash);
+}
+.calDay.dropTarget {
+  outline: 2px dashed var(--iris);
+  outline-offset: -4px;
+}
+.calActivity {
+  background: var(--canvas);
+  border-left: 3px solid var(--iris);
+  margin-block: 8px;
+  border-radius: 8px;
+}
+.calActivity.fixedEntry {
+  border-color: var(--champagne);
+}
+.calActivity.doneEntry {
+  border-color: var(--success);
+}
+.entryBody {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  text-align: left;
+  align-items: flex-start;
+  padding: 8px;
+  gap: 4px;
+  font-weight: 400;
+}
+.entryBody strong {
+  font-weight: 550;
+  font-size: 13px;
+}
+.entryBody[draggable="true"] {
+  cursor: grab;
+}
+.resizeEntry {
+  width: 100%;
+  min-height: 24px;
+  display: flex;
+  cursor: ns-resize;
+  touch-action: none;
+  color: var(--muted);
+}
+.resizeEntry:hover,
+.entryBody:hover:enabled {
+  background: var(--raised);
+}
+.dueLine {
+  color: var(--warning);
+  text-align: left;
+  display: block;
+  margin-block: 4px;
+}
+.calGrid.month .calCapacity {
+  min-height: 0;
+}
+.month .entryBody {
+  gap: 0;
+  padding: 6px;
+}
+.calGrid.one > section {
+  padding-inline: 20px;
+}
+.one .calActivity {
+  display: flex;
+  align-items: center;
+}
+.one .entryBody {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr) minmax(140px, 35%);
+  align-items: center;
+  padding: 12px;
+  gap: 8px;
+}
+.one .entryBody strong {
+  font-size: 14px;
+}
+.one .resizeEntry {
+  width: 44px;
+  min-height: 36px;
+}
+@media (max-width: 1150px) {
+  .calGrid.week,
+  .calGrid.month {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .padDay {
+    display: none;
+  }
+  .calGrid > section:nth-child(n) {
+    border-left: 1px solid var(--border);
+  }
+}
+@media (max-width: 760px) {
+  .calGrid.week,
+  .calGrid.month,
+  .calTotals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .calHeading {
+    padding: 16px 12px;
+  }
+  .calTotals {
+    gap: 12px 0;
+  }
+  .calTotals > div {
+    padding: 0 12px;
+  }
+  .calTotals strong {
+    font-size: 18px;
+  }
+  .calGrid.one > section {
+    padding: 12px;
+  }
+  .one .entryBody {
+    display: flex;
+    align-items: flex-start;
+  }
+  .calendar .dayActions {
+    gap: 6px;
+  }
+  .calHeading select {
+    font-size: 12px;
+    padding-inline: 6px;
+    max-width: 100%;
+  }
+  .calendar > .heading input {
+    width: 144px;
+  }
+}
+@media (max-width: 430px) {
+  .shell aside nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .shell aside nav button {
+    min-height: 40px;
+  }
+  .shell aside nav button svg {
+    display: none;
+  }
+}
+
+.calendar .dateStep {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.calendar .dateStep input {
+  margin: 0;
+  width: 152px;
+}
+@media (max-width: 600px) {
+  .calendar > .heading > .dayActions:first-child {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .calendar .dateStep {
+    order: 3;
+    justify-content: space-between;
+    width: 100%;
+  }
+  .calendar .dateStep input {
+    flex: 1;
+    text-align: center;
+  }
+}

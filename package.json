@@ -9,7 +9,7 @@
   "scripts": {
     "build": "tsc --noEmit && vite build",
     "start": "tsx src/api/server.ts",
-    "test": "node --import tsx tests/core.test.ts && node --import tsx tests/adaptive.test.ts && node --import tsx tests/goals.test.ts",
+    "test": "node --import tsx tests/core.test.ts && node --import tsx tests/adaptive.test.ts && node --import tsx tests/goals.test.ts && node --import tsx tests/calendar.test.ts",
     "test:browser": "playwright test",
     "lint": "eslint src tests",
     "format": "prettier --write src tests *.ts *.js package.json tsconfig.json index.html",

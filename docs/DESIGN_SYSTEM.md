@@ -8,7 +8,7 @@ Keep planning within the product’s 5–10 minute target. Reflect actual record
 
 ## Source of truth
 
-[style.css](../src/ui/style.css) loads Tailwind, [tokens](../src/ui/theme.css), [shared controls](../src/ui/controls.css), [workspace layout](../src/ui/workspace.css) [execution styles](../src/ui/execution.css) and [goal styles](../src/ui/goals.css). Import this entry point once. Use theme-aware CSS properties or the corresponding Tailwind utilities such as `bg-surface`, `text-ink`, `border-line` and `rounded-card`. The dark theme overrides values on the shell. Future screens inherit the same layer.
+[style.css](../src/ui/style.css) loads Tailwind, [tokens](../src/ui/theme.css), [shared controls](../src/ui/controls.css), [workspace layout](../src/ui/workspace.css), [execution styles](../src/ui/execution.css), [goal styles](../src/ui/goals.css) and [calendar styles](../src/ui/calendar.css). Import this entry point once. Use theme-aware CSS properties or the corresponding Tailwind utilities such as `bg-surface`, `text-ink`, `border-line` and `rounded-card`. The dark theme overrides values on the shell. Future screens inherit the same layer.
 
 ### Semantic colors
 
@@ -40,7 +40,7 @@ Use a four-pixel spacing foundation. Group related controls at 8 px, label and a
 - On laptops up to 815 px tall, tighten panel padding and vertical gaps. Keep focus actions, capture and the execution list heading visible for ordinary task names. Allow long content to wrap.
 - At 960 px and below, stack columns and offer a timeline jump. At 760 px and below, move navigation above the content and group metrics in two columns. At 600 px and below, prioritize focus before metrics and present dialogs as bottom sheets.
 - Today places wake-date context, mode, energy and sleep near Edit day and Replan. The four metrics share one ruled area. The focus panel includes task intent, preferred and allocated durations, elapsed work, timer controls, subtasks and upcoming impact. A projected gap starts after the current allocation’s remaining time. This projection never changes actual session records.
-- Inbox supports quick capture and task editing. Routines separates user templates from optional starters. History uses keyboard-accessible tabs for execution days and task decisions. Settings groups preferences, local data and reminders. Goals and Sprints uses one horizon selector, a date navigator, and aligned outcome rows. Show actual, target, remaining quantity, method and status together. The three-day strip uses explicit date labels and recorded time. Stack it on narrow screens. Use drawers for goal details, edits and reviews. Future Calendar and Analytics screens should reuse these patterns.
+- Inbox supports quick capture and task editing. Routines separates user templates from optional starters. History uses keyboard-accessible tabs for execution days and task decisions. Settings groups preferences, local data and reminders. Goals and Sprints uses one horizon selector, a date navigator, and aligned outcome rows. Show actual, target, remaining quantity, method and status together. The three-day strip uses explicit date labels and recorded time. Stack it on narrow screens. Use drawers for goal details, edits and reviews. Future Analytics screens should reuse these patterns.
 
 ## Component specifications
 
@@ -58,7 +58,7 @@ Use [components.tsx](../src/ui/components.tsx), [navigation.tsx](../src/ui/navig
 | Tabs | Use a named tablist, one selected tab and associated panels. Arrow keys, Home and End move selection. |
 | Notification, ErrorState | Use polite non-blocking status messages for saves and completion. Persistent errors use alerts with a recovery action. Preserve unsaved form input on failure. |
 | EmptyState, Loading | Explain the current state briefly and keep the next relevant action available. Avoid fabricated example metrics. |
-| Navigation | Six functional destinations, visible active state and keyboard names in compact mode. Theme and sidebar state stay in browser storage. |
+| Navigation | Seven functional destinations, visible active state and keyboard names in compact mode. Theme and sidebar state stay in browser storage. |
 
 ### Approved examples
 
@@ -87,6 +87,15 @@ Show task completion and outcome measurements separately. Use a real denominator
 
 ## Verification and reference captures
 
-Build first, then run `npm run test:browser`. [The browser fixture](../tests/design.spec.ts) uses a temporary SQLite service and synthetic records. It measures rendered text pairs on all six screens in both themes at 1440, 1366, 820, 390 and 360 px. It also checks layout overflow, timer control visibility, focus return and keyboard interactions. These checks complement manual inspection. They do not establish full accessibility conformance.
+Build first, then run `npm run test:browser`. [The browser fixture](../tests/design.spec.ts) uses a temporary SQLite service and synthetic records. It measures rendered text pairs on all seven screens in both themes at 1440, 1366, 820, 390 and 360 px. It also checks layout overflow, timer control visibility, focus return and keyboard interactions. These checks complement manual inspection. They do not establish full accessibility conformance.
 
 [Dark Today](screenshots/Today-dark-1440.png) · [Light Today](screenshots/Today-light-1366.png) · [Tablet](screenshots/Today-dark-820.png) · [Mobile](screenshots/Today-light-390.png) · [Compact navigation](screenshots/compact-dark.png) · [Replan](screenshots/Replan-dark.png) · [Routines](screenshots/Routines-light-1440.png) · [Inbox](screenshots/Inbox-dark-1440.png) · [History](screenshots/History-light-1440.png) · [Settings](screenshots/Settings-dark-1440.png)
+
+
+## Calendar
+
+Use the Day, Week and Month segmented control with an explicit pressed state. Keep the date picker, navigation and creation actions together. Show the source of capacity on each date. Free time, workload, planned versus actual and reserve totals retain their meaning when activity filters change. Missing estimates use text or a dash. Label projected routines and fixed, flexible and completed items alongside their semantic border colors.
+
+Use seven Monday-first columns on laptops. Below 1151 px switch to a chronological grid of three columns, then two on small screens. Day details use a single column. Below 431 px use two rows of text navigation. Drag and resize always end in an editable drawer. Provide the same operation through the activity title. Use native buttons, labeled filters, visible focus and status text. Calendar examples use synthetic data only.
+
+[Week in dark mode](screenshots/Calendar-Week-dark-1366.png) · [Week in light mode](screenshots/Calendar-Week-light-1366.png) · [Month](screenshots/Calendar-Month-light-1366.png) · [Day on mobile](screenshots/Calendar-Day-dark-390.png)

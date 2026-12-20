@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   SunMedium,
+  CalendarDays,
   Moon,
   Inbox,
   Repeat2,
@@ -13,6 +14,7 @@ import {
 import { Button } from "./components";
 const links = [
   ["Today", SunMedium],
+  ["Calendar", CalendarDays],
   ["Inbox", Inbox],
   ["Routines", Repeat2],
   ["Goals", Target],

@@ -42,3 +42,9 @@ Reuse the domain and views behind a desktop adapter using local commands or the 
 ## Phase 4 implementation
 
 The shared domain separates [goal schemas](../src/domain/goalModel.ts), [read-only calculations](../src/domain/goals.ts) and [goal mutations](../src/domain/goalActions.ts). The existing save endpoint accepts goal, product, reviewGoal and closeSprint commands under the same optimistic revision and SQLite transaction as task edits. The service retains original and revised fields, history and reviewed performance. The client uses the pure calculations for live progress, sprint dates and ranking. Generating a preview remains a separate user action. See [schema 3](DATABASE_SCHEMA.md) for legacy attribution and recovery.
+
+## Phase 5 boundaries
+
+[Calendar contracts](../src/domain/calendarModel.ts) define profile inputs, proposed placements, revision metadata and an external calendar source interface. A future adapter can supply provider, calendar and event identities and real timestamps. No provider implementation, token handling, network calls or calendar write-back are enabled. The existing local save endpoint handles profile edits, task fields and optional approved distributions. The revision guard and transaction cover the whole operation.
+
+The [calendar UI](../src/ui/calendar.tsx), [planning controls](../src/ui/planning.tsx) and Today share the domain and scheduling modules. Forecasts are read-only projections. Local task edits, approvals, routine generation and session transitions remain separate operations. See [schema 4](DATABASE_SCHEMA.md) for persistence.

@@ -1,7 +1,11 @@
+import { Choices, Impact } from "./planning";
+import { assessment, profileFor } from "../scheduling/calendar";
+import type { Placement } from "../domain/calendarModel";
+import { Fields } from "../domain/model";
 import { GoalLinks } from "./goalEditor";
 import { Button, Input, Select, Checkbox } from "./components";
 import { Preferences, preferences } from "./routines";
-import { useState, type ReactNode } from "react";
+import { useState, useRef, type ReactNode } from "react";
 import {
   ArrowRight,
   Archive,
@@ -40,6 +44,7 @@ export function DayForm({
     d ? (modes.includes(d.mode) ? d.mode : "Custom") : "Founder",
   );
   const [now] = useState(clock);
+  const estimate = !d && profileFor(s, date(now));
   const previous = s.days.findLast((v) => v.closed)?.closed;
   return (
     <form
@@ -60,6 +65,13 @@ export function DayForm({
         });
       }}
     >
+      {estimate && (
+        <p className="inset">
+          Calendar estimate · {estimate.mode} · {estimate.wake} – {estimate.bed}{" "}
+          · {estimate.recovery} min recovery. Enter actual values below.
+          Template holds are estimates only.
+        </p>
+      )}
       <div className="grid sm:grid-cols-2 gap-4">
         <label>
           <span>
@@ -138,63 +150,161 @@ export function DayForm({
     </form>
   );
 }
+export type Seed = Partial<Fields>;
+function formTask(form: HTMLFormElement, t?: Task): Fields {
+  const f = new FormData(form);
+  const val = (k: string) => String(f.get(k) || "");
+  const at = (k: string) => (val(k) ? parse(val(k)) : null);
+  return {
+    ...preferences(f),
+    title: val("title"),
+    priority: val("priority") as Fields["priority"],
+    min: +val("min"),
+    pref: +val("pref"),
+    max: +val("max"),
+    scheduled: val("scheduled") || null,
+    fixed: at("fixed"),
+    deadline: at("deadline"),
+    slot: at("slot"),
+    earliest: val("earliest") || null,
+    preferredDate: val("preferredDate") || null,
+    travel: +val("travel"),
+    preparation: +val("preparation"),
+    purpose: val("purpose"),
+    external: t?.external,
+    dependencies: f.getAll("dependencies").map(String),
+    scope: val("scope") as Fields["scope"],
+    essential: f.has("essential"),
+    goal: "",
+    goalIds: f.getAll("goalIds").map(String),
+  };
+}
 export function TaskForm({
   s,
   task: t,
   inbox,
   send,
+  seed,
 }: {
   s: State;
   task?: Task;
   inbox: boolean;
   send: Send;
+  seed?: Seed;
 }) {
   const d = current(s);
+  const ref = useRef<HTMLFormElement>(null);
+  const [value, set] = useState<Fields | undefined>(
+    t ? { ...t, ...seed } : undefined,
+  );
+  const [choice, find] = useState<Fields>();
+  const previous = useRef<Record<string, string>>({});
+  const [parts, assign] = useState<Placement[]>();
+  const [issue, report] = useState("");
+  const now = clock();
+  function choose(parts: Placement[]) {
+    const form = ref.current!;
+    previous.current = Object.fromEntries(
+      ["scheduled", "pref", "fixed", "slot"].map((k) => [
+        k,
+        (form.elements.namedItem(k) as HTMLInputElement).value,
+      ]),
+    );
+    if (parts.length === 1) {
+      const p = parts[0];
+      const input = (name: string) =>
+        form.elements.namedItem(name) as HTMLInputElement;
+      input("scheduled").value = p.day;
+      input(input("fixed").value ? "fixed" : "slot").value = local(p.start);
+      input("pref").value = String(p.minutes);
+      set(formTask(form, t));
+    }
+    assign(parts);
+    find(undefined);
+  }
   return (
     <form
+      ref={ref}
+      onChange={(e) => {
+        const form = e.currentTarget;
+        const target = e.target;
+        if (
+          target instanceof HTMLInputElement &&
+          target.name === "slot" &&
+          target.value
+        ) {
+          const scheduled = form.elements.namedItem(
+            "scheduled",
+          ) as HTMLInputElement;
+          if (!scheduled.value) scheduled.value = target.value.slice(0, 10);
+        }
+        if (
+          target instanceof HTMLInputElement &&
+          target.name === "fixed" &&
+          target.value
+        ) {
+          const scheduled = form.elements.namedItem(
+            "scheduled",
+          ) as HTMLInputElement;
+          if (!scheduled.value) scheduled.value = target.value.slice(0, 10);
+          const slot = form.elements.namedItem(
+            "slot",
+          ) as HTMLInputElement | null;
+          if (slot) slot.value = "";
+        }
+        assign(undefined);
+        find(undefined);
+        report("");
+        set(formTask(form, t));
+      }}
       onSubmit={(e) => {
         e.preventDefault();
-        const f = new FormData(e.currentTarget);
-        const val = (k: string) => String(f.get(k) || "");
-        const steps = val("steps")
-          .split("\n")
-          .map((v) => v.trim())
-          .filter(Boolean);
-        const fixed = val("fixed") ? parse(val("fixed")) : null;
-        const deadline = val("deadline") ? parse(val("deadline")) : null;
+        const form = e.currentTarget;
+        const v = formTask(form, t);
         if (
           t &&
-          ((t.fixed && fixed !== t.fixed) ||
-            (t.deadline && deadline !== t.deadline)) &&
-          !confirm("Change the existing fixed time or deadline?")
+          ((t.fixed &&
+            (v.fixed !== t.fixed ||
+              t.pref !== v.pref ||
+              t.scheduled !== v.scheduled)) ||
+            (t.deadline && v.deadline !== t.deadline)) &&
+          !confirm("Change the existing fixed appointment or deadline?")
         )
           return;
-        send({
-          type: "task",
-          id: t?.id,
-          value: {
-            ...preferences(f),
-            dependencies: f.getAll("dependencies").map(String),
-            scope: val("scope") as Task["scope"],
-            title: val("title"),
-            priority: val("priority") as Task["priority"],
-            min: +val("min"),
-            pref: +val("pref"),
-            max: +val("max"),
-            scheduled: val("scheduled") || null,
-            fixed,
-            deadline,
-            essential: f.has("essential"),
-            goal: "",
-            goalIds: f.getAll("goalIds").map(String),
-          },
-          steps,
-        });
+        if (v.scheduled && (v.fixed || v.slot) && !parts) {
+          const { reasons, displaced, f } = assessment(
+            s,
+            v,
+            v.scheduled,
+            now,
+            t?.id,
+          );
+          if (
+            (reasons.length ||
+              displaced.length ||
+              f.conflicts.length ||
+              f.available === undefined) &&
+            !confirm(
+              "Save this commitment with the displayed conflicts or uncertain capacity? No other work will move.",
+            )
+          )
+            return;
+        }
+        const steps = String(new FormData(form).get("steps") ?? "")
+          .split("\n")
+          .map((x) => x.trim())
+          .filter(Boolean);
+        send({ type: "task", value: v, id: t?.id, steps, distribution: parts });
       }}
     >
       <label>
         Task name
-        <Input autoFocus required name="title" defaultValue={t?.title} />
+        <Input
+          autoFocus
+          required
+          name="title"
+          defaultValue={seed?.title ?? t?.title}
+        />
       </label>
       <div className="grid grid-cols-3 gap-3 mt-4">
         {(["min", "pref", "max"] as const).map((k, i) => (
@@ -206,7 +316,7 @@ export function TaskForm({
               name={k}
               min={1}
               max={1440}
-              defaultValue={t?.[k] ?? [15, 30, 60][i]}
+              defaultValue={seed?.[k] ?? t?.[k] ?? [15, 30, 60][i]}
             />
           </label>
         ))}
@@ -226,7 +336,8 @@ export function TaskForm({
             name="scheduled"
             type="date"
             defaultValue={
-              t ? (t.scheduled ?? "") : d && !inbox ? date(d.wake) : ""
+              seed?.scheduled ??
+              (t ? (t.scheduled ?? "") : d && !inbox ? date(d.wake) : "")
             }
           />
         </label>
@@ -243,7 +354,9 @@ export function TaskForm({
           <Input
             name="fixed"
             type="datetime-local"
-            defaultValue={t?.fixed ? local(t.fixed) : ""}
+            defaultValue={
+              seed?.fixed ? local(seed.fixed) : t?.fixed ? local(t.fixed) : ""
+            }
           />
         </label>
       </div>
@@ -251,6 +364,64 @@ export function TaskForm({
         <Checkbox name="essential" defaultChecked={t?.essential} />
         Protect as essential
       </label>
+      {!t?.routine && (
+        <>
+          <div className="fields mt-3">
+            <label>
+              Earliest date
+              <Input
+                name="earliest"
+                type="date"
+                defaultValue={t?.earliest ?? ""}
+              />
+            </label>
+            <label>
+              Preferred date
+              <Input
+                name="preferredDate"
+                type="date"
+                defaultValue={t?.preferredDate ?? ""}
+              />
+            </label>
+            <label>
+              Flexible start · optional
+              <Input
+                name="slot"
+                type="datetime-local"
+                defaultValue={
+                  seed?.slot ? local(seed.slot) : t?.slot ? local(t.slot) : ""
+                }
+              />
+            </label>
+            <label>
+              Purpose
+              <Input name="purpose" defaultValue={t?.purpose} />
+            </label>
+          </div>
+          {value?.fixed && (
+            <div className="fields mt-3">
+              <label>
+                Travel before · min
+                <Input
+                  type="number"
+                  name="travel"
+                  min="0"
+                  defaultValue={t?.travel ?? 0}
+                />
+              </label>
+              <label>
+                Preparation · min
+                <Input
+                  type="number"
+                  name="preparation"
+                  min="0"
+                  defaultValue={t?.preparation ?? 0}
+                />
+              </label>
+            </div>
+          )}
+        </>
+      )}
       <GoalLinks s={s} ids={t?.goalIds} />
       <label className="mt-4">
         Add subtasks · one per line
@@ -284,9 +455,70 @@ export function TaskForm({
           </Select>
         </label>
       </details>
+      {value && <Impact s={s} now={now} value={value} id={t?.id} />}
+      {!t?.routine && !t?.done && (
+        <div className="mt-4">
+          <Button
+            onClick={() => {
+              const form = ref.current!;
+              if (!form.reportValidity()) return;
+              const result = Fields.safeParse(formTask(form, t));
+              if (!result.success) {
+                report(result.error.issues[0].message);
+                return;
+              }
+              assign(undefined);
+              find(result.data);
+            }}
+          >
+            Find suitable times
+          </Button>
+          {issue && <p role="alert">{issue}</p>}
+          {choice && (
+            <Choices
+              s={s}
+              value={choice}
+              now={now}
+              id={t?.id}
+              choose={choose}
+              cancel={() => find(undefined)}
+              canDivide={!t?.fixed && !s.sessions.some((x) => x.task === t?.id)}
+            />
+          )}
+          {parts && (
+            <div className="inset">
+              <strong>Review before saving</strong>
+              {parts.map((p) => (
+                <p key={p.start}>
+                  {local(p.start).replace("T", " ")} · {p.minutes} min
+                </p>
+              ))}
+              {parts.length > 1 && (
+                <p>
+                  Sequential tasks with the original deadline. Steps and output
+                  target stay on the final block.
+                </p>
+              )}
+              <Button
+                variant="plain"
+                onClick={() => {
+                  const form = ref.current!;
+                  for (const [name, val] of Object.entries(previous.current))
+                    (form.elements.namedItem(name) as HTMLInputElement).value =
+                      val;
+                  set(formTask(form, t));
+                  assign(undefined);
+                }}
+              >
+                Cancel proposal
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
       <Submit>
         <Check />
-        {t ? "Save changes" : "Add task"}
+        {parts ? "Approve schedule" : t ? "Save changes" : "Add task"}
       </Submit>
       {t && !t.routine && !t.done && (
         <button
